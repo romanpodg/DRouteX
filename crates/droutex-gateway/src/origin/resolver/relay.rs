@@ -1,16 +1,26 @@
 //! Experimental direct relay used only by the opt-in preview listener.
-use super::{OriginConnection, ResolveError, current, guarded};
+use super::{OriginConnection, ResolveError, current};
 use crate::tls_metadata::ObservedHello;
-use droutex_core::deployment::{AdmissionScope, AuthorizedRequest};
-use std::{error::Error, fmt, future::Future, io, num::NonZeroU16, time::Duration};
+use droutex_core::deployment::{AdmissionCode, AdmissionScope, AuthorizedRequest};
+use std::{
+    error::Error,
+    fmt,
+    future::{Future, poll_fn},
+    io,
+    num::NonZeroU16,
+    task::Poll,
+    time::Duration,
+};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
     sync::watch,
-    time::Instant,
+    time::{Instant, sleep_until, timeout_at},
 };
 const LIFE: Duration = Duration::from_secs(120);
 const IDLE: Duration = Duration::from_secs(15);
+const CHECKPOINT_WAIT: Duration = Duration::from_secs(2);
+const CHECKPOINT_RECHECK: Duration = Duration::from_millis(25);
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_OPERATIONS: usize = 65_536;
 
@@ -165,6 +175,32 @@ struct Context<'request, 'store> {
     deadline: Instant,
     activity: &'request watch::Sender<Instant>,
 }
+impl Context<'_, '_> {
+    fn io_ready(self) -> Result<bool, RelayError> {
+        if Instant::now() >= self.deadline {
+            return Err(RelayError::Timeout);
+        }
+        match self.auth.verify_gateway_destination(self.domain, self.port) {
+            Ok(()) => Ok(true),
+            Err(error) if error.code() == AdmissionCode::CheckpointRequired => Ok(false),
+            Err(_) => Err(RelayError::Admission),
+        }
+    }
+
+    async fn wait_ready(self) -> Result<(), RelayError> {
+        let deadline = self.deadline.min(Instant::now() + CHECKPOINT_WAIT);
+        loop {
+            let now = Instant::now();
+            if now >= deadline {
+                return Err(RelayError::Timeout);
+            }
+            if self.io_ready()? {
+                return Ok(());
+            }
+            sleep_until(deadline.min(now + CHECKPOINT_RECHECK)).await;
+        }
+    }
+}
 struct Budget {
     bytes: usize,
     operations: usize,
@@ -191,13 +227,7 @@ async fn operation<T>(
     stop: &mut watch::Receiver<bool>,
     future: impl Future<Output = io::Result<T>>,
 ) -> Result<T, RelayError> {
-    let future = guarded(
-        context.auth,
-        context.domain,
-        context.port,
-        context.deadline,
-        future,
-    );
+    let future = checked_operation(context, future);
     tokio::pin!(future);
     loop {
         if *stop.borrow() {
@@ -206,9 +236,37 @@ async fn operation<T>(
         tokio::select! {
             biased;
             changed = stop.changed() => if changed.is_err() || *stop.borrow_and_update() { return Err(RelayError::Cancelled); },
-            result = &mut future => return result.map_err(convert),
+            result = &mut future => return result,
         }
     }
+}
+
+async fn checked_operation<T>(
+    context: Context<'_, '_>,
+    future: impl Future<Output = io::Result<T>>,
+) -> Result<T, RelayError> {
+    tokio::pin!(future);
+    timeout_at(context.deadline, async {
+        loop {
+            let output = poll_fn(|cx| match context.io_ready() {
+                Ok(true) => future
+                    .as_mut()
+                    .poll(cx)
+                    .map(|result| result.map(Some).map_err(|_| RelayError::Io)),
+                Ok(false) => Poll::Ready(Ok(None)),
+                Err(error) => Poll::Ready(Err(error)),
+            })
+            .await?;
+            // Recheck before using a completed result. Keep it, including a
+            // partial write count, across any checkpoint wait.
+            context.wait_ready().await?;
+            if let Some(output) = output {
+                return Ok(output);
+            }
+        }
+    })
+    .await
+    .map_err(|_| RelayError::Timeout)?
 }
 async fn write_bytes<W: AsyncWrite + Unpin>(
     writer: &mut W,

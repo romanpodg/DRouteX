@@ -1,6 +1,21 @@
 use super::*;
 use clock::{Clock, Reading};
 
+#[test]
+fn checkpoint_write_is_retryable_but_failure_is_unavailable() {
+    let mut state = AdmissionState::new(None);
+    state.checkpoint = Checkpoint::Writing;
+    assert_eq!(
+        state.interval_many(&[]).err().map(AdmissionError::code),
+        Some(AdmissionCode::CheckpointRequired)
+    );
+    state.fail_checkpoint();
+    assert_eq!(
+        state.interval_many(&[]).err().map(AdmissionError::code),
+        Some(AdmissionCode::Unavailable)
+    );
+}
+
 fn fake_clock(wall: u64) -> Clock {
     let mut clock = Clock::new(None);
     clock.fake = Some(Reading {

@@ -7,7 +7,7 @@ use crate::{
     },
     tls_metadata::tests::{sni, synthetic},
 };
-use droutex_core::deployment::{AdmissionCode, Cancellation};
+use droutex_core::deployment::{AdmissionCode, AuthorizedRequest, Cancellation};
 use serde_json::{Value, json};
 use std::{
     io,
@@ -34,6 +34,7 @@ mod encrypted;
 #[derive(Clone, Copy)]
 enum Policy {
     Direct,
+    ManualCheckpoint,
     ExpiringLease,
     Protected,
 }
@@ -46,7 +47,7 @@ struct Fixture {
     dns: Option<UdpSocket>,
     stop: watch::Sender<bool>,
     server: JoinHandle<Result<()>>,
-    clock: JoinHandle<()>,
+    clock: Option<JoinHandle<()>>,
 }
 impl Fixture {
     async fn start(target: SocketAddr, policy: Policy) -> Self {
@@ -88,17 +89,19 @@ impl Fixture {
             .unwrap();
         let (stop, mut clock_stop) = watch::channel(false);
         let clock_owner = Arc::clone(&owner);
-        let clock = tokio::spawn(async move {
-            loop {
-                tokio::select! {
-                    _ = clock_stop.changed() => break,
-                    () = sleep(Duration::from_millis(100)) => {
-                        let owner = Arc::clone(&clock_owner);
-                        tokio::task::spawn_blocking(move || owner.refresh_authorization_clock(&Cancellation::default()))
-                            .await.unwrap().unwrap();
+        let clock = (!matches!(policy, Policy::ManualCheckpoint)).then(|| {
+            tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        _ = clock_stop.changed() => break,
+                        () = sleep(Duration::from_millis(100)) => {
+                            let owner = Arc::clone(&clock_owner);
+                            tokio::task::spawn_blocking(move || owner.refresh_authorization_clock(&Cancellation::default()))
+                                .await.unwrap().unwrap();
+                        }
                     }
                 }
-            }
+            })
         });
         let server = tokio::spawn(serve_preview(
             Arc::clone(&owner),
@@ -132,7 +135,9 @@ impl Fixture {
     async fn finish(self) {
         self.stop.send_replace(true);
         timeout(WAIT, self.server).await.unwrap().unwrap().unwrap();
-        timeout(WAIT, self.clock).await.unwrap().unwrap();
+        if let Some(clock) = self.clock {
+            timeout(WAIT, clock).await.unwrap().unwrap();
+        }
     }
 }
 
@@ -169,6 +174,84 @@ async fn exchange_before_change(client: &mut TcpStream, origin: &mut TcpStream, 
         .unwrap()
         .unwrap();
     assert_eq!(&reply, b"ok");
+}
+
+async fn wait_for_due_checkpoint(auth: &AuthorizedRequest<'_>) {
+    timeout(Duration::from_secs(7), async {
+        loop {
+            match auth.verify_current() {
+                Err(error) if error.code() == AdmissionCode::CheckpointRequired => break,
+                Err(error) => panic!("unexpected checkpoint wait refusal: {error}"),
+                Ok(()) => sleep(Duration::from_millis(25)).await,
+            }
+        }
+    })
+    .await
+    .expect("authorization clock checkpoint never became due");
+}
+
+async fn waits_without_forwarding(stream: &mut TcpStream) {
+    assert!(
+        timeout(Duration::from_millis(100), stream.read(&mut [0]))
+            .await
+            .is_err(),
+        "relay forwarded data or disconnected while a checkpoint was due"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn active_relay_resumes_after_checkpoint_and_refuses_if_revoked_while_waiting() {
+    use crate::origin::resolver::tests::admitted;
+
+    let origin = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut fixture = Fixture::start(origin.local_addr().unwrap(), Policy::ManualCheckpoint).await;
+    let responder = fixture.start_dns();
+    let mut client = TcpStream::connect(fixture.address).await.unwrap();
+    let hello = synthetic(&sni(b"service.test"));
+    client.write_all(&hello).await.unwrap();
+    let (mut peer, _) = timeout(WAIT, origin.accept()).await.unwrap().unwrap();
+    exchange_before_change(&mut client, &mut peer, &hello).await;
+    timeout(WAIT, responder).await.unwrap().unwrap();
+    let owner = Arc::clone(&fixture.owner);
+    let observer = admitted(&owner).await;
+
+    wait_for_due_checkpoint(&observer).await;
+    client.write_all(b"next-client").await.unwrap();
+    peer.write_all(b"next-origin").await.unwrap();
+    waits_without_forwarding(&mut client).await;
+    waits_without_forwarding(&mut peer).await;
+    let checkpoint_owner = Arc::clone(&owner);
+    timeout(
+        WAIT,
+        tokio::task::spawn_blocking(move || {
+            checkpoint_owner.refresh_authorization_clock(&Cancellation::default())
+        }),
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .unwrap();
+    let mut bytes = [0; 11];
+    timeout(WAIT, peer.read_exact(&mut bytes))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&bytes, b"next-client");
+    timeout(WAIT, client.read_exact(&mut bytes))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&bytes, b"next-origin");
+
+    wait_for_due_checkpoint(&observer).await;
+    client.write_all(b"late-client").await.unwrap();
+    peer.write_all(b"late-origin").await.unwrap();
+    waits_without_forwarding(&mut client).await;
+    waits_without_forwarding(&mut peer).await;
+    change_authority(&mut fixture, Change::Revocation).await;
+    closed_without_bytes(&mut client).await;
+    closed_without_bytes(&mut peer).await;
+    fixture.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

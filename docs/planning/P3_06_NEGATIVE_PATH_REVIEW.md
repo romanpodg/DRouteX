@@ -178,6 +178,24 @@ seven qualifier audits passed against the synchronized RustSec checkout
 `c5279d0b0c9e8b70df666eb6d1edbabcfd1176bd`, which contains the advisory.
 Hosted coverage and account review require separate evidence on the updated SHA.
 
+## Relay checkpoint follow-up
+
+On `43e846e`, [Codex reported P2](https://github.com/romanpodg/DRouteX/pull/127#discussion_r4722056350):
+ordinary authorization-clock maintenance could close an active preview relay.
+A composed loopback regression failed on the original runtime when the
+checkpoint became due. The follow-up keeps the original socket operation
+across a wait and rechecks current authorization before polling it again
+and before using any successful result. An in-progress durable write
+reports `CheckpointRequired`. A failed write reports `Unavailable`.
+
+The relay waits up to two seconds per checkpoint interruption, subject to
+its original lifetime, idle and shutdown limits. It submits no I/O while the
+checkpoint is required. The regression checks both directions, delivery of the
+original payloads after checkpoint success, and session closure without late
+bytes when the route is revoked during another checkpoint wait. The
+[owner's review decision](OPEN_DECISIONS.md#p3-06-preview-review-dispositions)
+applies to this experimental PR.
+
 ## Acceptance boundary
 
 The owner's earlier native Linux deferral is superseded for these component

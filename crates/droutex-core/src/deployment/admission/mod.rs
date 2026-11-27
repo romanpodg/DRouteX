@@ -66,10 +66,16 @@ pub enum AutomaticLearning {
     UnavailableUntilSecureDns,
 }
 
+enum Checkpoint {
+    Ready,
+    Writing,
+    Failed,
+}
+
 pub(super) struct AdmissionState {
     clock: clock::Clock,
     floor: Option<u64>,
-    checkpoint_failed: bool,
+    checkpoint: Checkpoint,
     publication_paused: bool,
     quotas: quota::Quotas,
 }
@@ -89,7 +95,7 @@ impl AdmissionState {
         Self {
             clock: clock::Clock::new(floor),
             floor,
-            checkpoint_failed: false,
+            checkpoint: Checkpoint::Ready,
             publication_paused: false,
             quotas: quota::Quotas::new(),
         }
@@ -98,8 +104,10 @@ impl AdmissionState {
         self.interval_many(&[lease])
     }
     fn interval_many(&mut self, leases: &[GrantLease]) -> Result<clock::Interval> {
-        if self.checkpoint_failed {
-            return Err(AdmissionError(AdmissionCode::Unavailable));
+        match self.checkpoint {
+            Checkpoint::Ready => (),
+            Checkpoint::Writing => return Err(AdmissionError(AdmissionCode::CheckpointRequired)),
+            Checkpoint::Failed => return Err(AdmissionError(AdmissionCode::Unavailable)),
         }
         let interval = self.clock.sample()?;
         if interval.floor()?
@@ -139,7 +147,7 @@ impl AdmissionState {
         self.quotas.reconcile(groups, elapsed);
     }
     pub fn fail_checkpoint(&mut self) {
-        self.checkpoint_failed = true;
+        self.checkpoint = Checkpoint::Failed;
     }
 }
 
@@ -488,7 +496,7 @@ impl Deployment {
                 .admission
                 .lock()
                 .map_err(|_| DeploymentError(ErrorCode::State))?;
-            state.checkpoint_failed = true;
+            state.fail_checkpoint();
             if reanchor {
                 state.clock.reanchor(floor).map_err(admission_error)?;
             }
@@ -500,10 +508,14 @@ impl Deployment {
                     .floor()
                     .map_err(admission_error)?,
             )?;
+            state.checkpoint = Checkpoint::Writing;
         }
         if let Err(error) = writer.store.commit(&next, cancel) {
             if error.code() == ErrorCode::UncertainCommit {
                 writer.recovery_required = true;
+            }
+            if let Ok(mut state) = self.admission.lock() {
+                state.fail_checkpoint();
             }
             return Err(error);
         }
@@ -512,7 +524,7 @@ impl Deployment {
             .lock()
             .map_err(|_| DeploymentError(ErrorCode::State))?;
         state.floor = next.authorization_floor();
-        state.checkpoint_failed = false;
+        state.checkpoint = Checkpoint::Ready;
         writer.journal = next;
         Ok(())
     }

@@ -132,6 +132,11 @@ before dependent implementation and its own application acceptance checks.
 
 ## P3-06 preview review dispositions
 
+On 2026-11-27 the owner removed separate independent human review from the
+merge criteria for experimental [PR #127](https://github.com/romanpodg/DRouteX/pull/127).
+Current-head Codex Code Review and applicable checks remain required. A
+separate external audit and production acceptance remain open.
+
 The [focused local security review](../security/PREVIEW_SECURITY_REVIEW.md) of
 `885de50` found no confirmed exploitable defect in its inspected scope. Two
 non-blocking observations remain owned by P4-03/P4-04 before production

@@ -2,6 +2,13 @@
 
 ## Current execution card
 
+- On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
+  normal authorization-clock maintenance. The
+  [checkpoint follow-up](P3_06_NEGATIVE_PATH_REVIEW.md#relay-checkpoint-follow-up)
+  retains the pending operation and rechecks the same lease and generation.
+  The owner removed a separate human review from this experimental PR's merge
+  criteria. Applicable checks and Codex review on the resulting head remain required.
+
 - On 2026-11-27 the approved disposable Debian network namespace allowed the
   unprivileged `48e6448` IPv4 probe to verify example.com HTTPS 200, then
   SERVFAIL and refusal of cached-address TLS after route removal. The
