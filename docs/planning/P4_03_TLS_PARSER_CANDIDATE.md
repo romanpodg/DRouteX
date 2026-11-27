@@ -7,8 +7,10 @@ confirmed exploitable defect in that scope and adds three production-wrapper
 regressions, including mutation proof for exact body/SNI consumption. The report
 records limits and residual timing/port-consistency observations. This local
 review does not close the independent external security audit or production
-acceptance gates. The manual example.com DNS-to-TLS smoke result is recorded
-separately in the execution card; native Linux follow-up remains deferred.
+acceptance gates. The local review of PR #127 head `48e6448` confirmed the
+same production parser and gateway paths. The
+[native DNS-to-TLS and controlled TLS follow-up](P3_06_NEGATIVE_PATH_REVIEW.md#native-dns-to-tls-and-controlled-tls-follow-up)
+records the separate encrypted network behavior and the open review boundary.
 
 The owner authorized the P4-02 through P4-04 tasks while P3-06 remains open.
 The owner separately authorized isolated qualification of the candidate below.

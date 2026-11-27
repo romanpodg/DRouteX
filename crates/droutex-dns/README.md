@@ -105,9 +105,12 @@ Run from the repository root with the pinned toolchain:
 
 ```sh
 cargo run -p droutex-dns --example smartdns_public_probe --features experimental-smartdns --locked
+cargo run -p droutex-dns --example smartdns_public_probe --features experimental-smartdns --locked -- --ipv6
 ```
 
-The probe requires an unused loopback TCP port 443, `curl` on PATH (`curl.exe`
+The default run requests A over IPv4 loopback. The `--ipv6` run requests AAAA over
+IPv6 loopback. Each run requires an unused loopback TCP port 443 in its address
+family, `curl` on PATH (`curl.exe`
 on Windows), direct DNS access to 1.1.1.1:53 and HTTPS access to example.com:443.
 It never changes host DNS, firewall or privilege settings. If port 443 cannot be
 bound unprivileged, run on another authorized test host; do not stop an existing
@@ -129,7 +132,8 @@ timeouts, CA failures and DNS failures cannot pass the revocation check.
 
 This is an explicitly invoked external probe, not an ordinary offline test.
 Require exit code 0 and both PASS markers; record commit, host and command.
-It proves only a local IPv4
-client path with direct public origin egress and one route-removal case. It does
-not prove public gateway reachability, native Debian acceptance, IPv6, protected
-proxy egress, restoration, all revocation races or independent parser security.
+Each run proves its local client-side address family, direct public origin
+egress and one route-removal case. The origin connector selects its address
+independently of the loopback client family. Public gateway reachability,
+protected proxy egress, restoration, other revocation races and independent
+parser security require separate evidence.

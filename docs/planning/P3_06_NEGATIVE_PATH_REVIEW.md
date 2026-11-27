@@ -110,6 +110,58 @@ The updated `negative.rs` SHA-256, normalized to LF, is
 `66769d63b5afc583a98e6d039ed2d177ebb09c0defb719c779015e89dd4adaeb`.
 Separate local standards/spec passes found no concrete remaining defect.
 
+## Native DNS-to-TLS and controlled TLS follow-up
+
+The 2026-11-27 run used Debian 13 x86_64, Rust 1.99.0 and UID 1000 with
+zero effective capabilities. The baseline archive for PR #127 head
+`48e64489918f4808adee6afad0f38a8e2f84102f` matched SHA-256
+`85cc5a4b026a1f5a379e1578bb22006610d2bb68d4395fadb54445bb172858a6`
+locally and on Debian. A direct host run failed at loopback port 443 because
+the unprivileged port floor was 1024.
+
+The owner approved a disposable user and network namespace. It used the
+Debian packages slirp4netns 1.2.1-1.1 and libslirp0 4.8.0-1+deb13u1
+extracted into a temporary directory with no system package installation.
+The namespace's port floor was 443 and the host floor remained 1024.
+The probe ran as UID 1000 with empty effective capabilities. The unchanged
+IPv4 probe returned the gateway A answer and verified the public TLS
+certificate and hostname for example.com before receiving HTTPS 200.
+After route removal it returned SERVFAIL and refused TLS through the cached
+gateway address. Both PASS markers were observed.
+
+The follow-up probe passed separately with A at `127.0.0.1` and AAAA at
+`::1` using its `--ipv6` mode. Both verified HTTPS 200 and later observed
+SERVFAIL and cached-address TLS refusal. Use the
+[probe commands](../../crates/droutex-dns/README.md#manual-public-origin-probe).
+The client address family does not govern the IP family selected by the
+checked origin connector.
+
+Run the controlled TLS follow-up with Python 3 and OpenSSL on Linux.
+
+```sh
+cargo test -p droutex-gateway --all-features --locked negative::encrypted:: -- --ignored --nocapture
+```
+
+Both tests passed on the native Debian host using the base archive and the
+test-only follow-up sources. The overlay archive SHA-256 matched
+`392d52b92cb70e4323d55913961ec5369f33895e94e5aeb4892c221b63021331`.
+The controlled TLS origin presents a disposable
+certificate for `service.test`. The client verifies the certificate and hostname
+before exchanging data in both directions. Expired lease, generation replacement
+and route revocation each close the connection and deny data in both directions.
+Separate handshakes confirm wrong-SNI and unavailable-origin refusals and no
+connection to the available direct TLS origin for a `ProtectedProxy` intent.
+The managed TLS tests retain the test-only origin dial and DNS responder.
+They establish encrypted relay behavior for these cases and leave operational
+protected proxy transport and external ingress acceptance open.
+
+The local standards and contract review on `48e6448` covered exact ClientHello
+record/body/SNI consumption, raw ECH/ESNI refusal, deadline and resource limits,
+current grant and generation authority, and connecting only to the checked
+numeric origin address. It found no confirmed runtime defect in those paths.
+The [CodeScene dispositions](OPEN_DECISIONS.md#p3-06-preview-review-dispositions)
+retain the recorded failed check. Independent external P4-03 review remains open.
+
 ## Acceptance boundary
 
 The owner's earlier native Linux deferral is superseded for these component

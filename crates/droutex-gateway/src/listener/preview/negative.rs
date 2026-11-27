@@ -27,6 +27,10 @@ const WAIT: Duration = Duration::from_secs(5);
 // Avoid competing with one another for native probe startup time.
 static FIXTURES: Semaphore = Semaphore::const_new(1);
 
+#[cfg(target_os = "linux")]
+#[path = "negative_encrypted.rs"]
+mod encrypted;
+
 #[derive(Clone, Copy)]
 enum Policy {
     Direct,
@@ -232,6 +236,16 @@ async fn changing_authority_stops_both_directions(change: Change) {
     let (mut peer, _) = timeout(WAIT, origin.accept()).await.unwrap().unwrap();
     exchange_before_change(&mut client, &mut peer, &hello).await;
     timeout(WAIT, responder).await.unwrap().unwrap();
+    change_authority(&mut fixture, change).await;
+    // Pending reads wake on new input; no post-change bytes may cross either way.
+    let _ = client.write_all(b"late-client").await;
+    let _ = peer.write_all(b"late-origin").await;
+    closed_without_bytes(&mut client).await;
+    closed_without_bytes(&mut peer).await;
+    fixture.finish().await;
+}
+
+async fn change_authority(fixture: &mut Fixture, change: Change) {
     match change {
         Change::Lease => {
             timeout(Duration::from_secs(12), async {
@@ -271,12 +285,6 @@ async fn changing_authority_stops_both_directions(change: Change) {
             apply(&fixture.owner, &fixture.doc, 2);
         }
     }
-    // Pending reads wake on new input; no post-change bytes may cross either way.
-    let _ = client.write_all(b"late-client").await;
-    let _ = peer.write_all(b"late-origin").await;
-    closed_without_bytes(&mut client).await;
-    closed_without_bytes(&mut peer).await;
-    fixture.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

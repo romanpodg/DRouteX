@@ -17,6 +17,7 @@ use hickory_proto::{
 use serde_json::{Value, json};
 use std::{
     error::Error,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     process::Command,
     str::FromStr,
     sync::Arc,
@@ -106,7 +107,7 @@ fn publish(owner: &Deployment, doc: &Value, key: &SigningKey, sequence: u64) -> 
     )?;
     Ok(())
 }
-fn document(udp: std::net::SocketAddr, tcp: std::net::SocketAddr) -> Result<Value> {
+fn document(udp: SocketAddr, tcp: SocketAddr, gateway: SocketAddr) -> Result<Value> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let lease = json!({"cause":"manual","issuedAt":now-10,"expiresAt":now+300});
     Ok(json!({"schemaVersion":2,
@@ -114,26 +115,25 @@ fn document(udp: std::net::SocketAddr, tcp: std::net::SocketAddr) -> Result<Valu
                     {"id":text(11),"name":"Probe TCP","defaultDnsAction":{"kind":"block"},"defaultTrafficAction":{"kind":"outbound","outbound":text(90)}}],
         "listeners":[{"id":text(20),"name":"Probe UDP","enabled":true,"bind":udp.to_string(),"transport":"dns_udp"},
                      {"id":text(21),"name":"Probe TCP DNS","enabled":true,"bind":tcp.to_string(),"transport":"dns_tcp"},
-                     {"id":text(22),"name":"Probe gateway","enabled":true,"bind":"127.0.0.1:443","transport":"gateway_tcp"}],
+                     {"id":text(22),"name":"Probe gateway","enabled":true,"bind":gateway.to_string(),"transport":"gateway_tcp"}],
         "endpoints":[{"id":text(30),"name":"Probe endpoint","enabled":true,"profile":text(10),"access":[
             {"transport":"udp","listener":text(20),"grants":[text(40)]},{"transport":"tcp","listener":text(21),"grants":[text(41)]}]}],
         "networkGroups":[{"id":text(50),"name":"Probe group","trafficProfile":text(11)}],
-        "legacyGrants":[{"id":text(40),"source":"127.0.0.1","listener":text(20),"group":text(50),"endpoint":text(30),"lease":lease},
-                        {"id":text(41),"source":"127.0.0.1","listener":text(21),"group":text(50),"endpoint":text(30),"lease":lease}],
-        "gatewayGrants":[{"id":text(42),"source":"127.0.0.1","listener":text(22),"group":text(50),"targets":[{"mode":"exact","value":DOMAIN}],"ports":[{"from":443,"to":443}],"outbounds":[text(90)],"lease":lease}],
+        "legacyGrants":[{"id":text(40),"source":udp.ip().to_string(),"listener":text(20),"group":text(50),"endpoint":text(30),"lease":lease},
+                        {"id":text(41),"source":tcp.ip().to_string(),"listener":text(21),"group":text(50),"endpoint":text(30),"lease":lease}],
+        "gatewayGrants":[{"id":text(42),"source":gateway.ip().to_string(),"listener":text(22),"group":text(50),"targets":[{"mode":"exact","value":DOMAIN}],"ports":[{"from":443,"to":443}],"outbounds":[text(90)],"lease":lease}],
         "outbounds":[{"id":text(90),"name":"Probe direct","enabled":true,"transport":{"kind":"vps_direct"}}],
         "originUpstream":text(60),
-        "smartDnsRoutes":[{"endpoint":text(30),"grant":text(42),"domain":DOMAIN,"port":443,"outbound":text(90),"addresses":["127.0.0.1"],"ttl":1}]
+        "smartDnsRoutes":[{"endpoint":text(30),"grant":text(42),"domain":DOMAIN,"port":443,"outbound":text(90),"addresses":[gateway.ip().to_string()],"ttl":1}]
     }))
 }
-async fn query(address: std::net::SocketAddr) -> Result<Message> {
-    let socket = UdpSocket::bind("127.0.0.1:0").await?;
+async fn query(address: SocketAddr, kind: RecordType) -> Result<Message> {
+    let socket = UdpSocket::bind((address.ip(), 0)).await?;
     socket.connect(address).await?;
     let mut message = Message::new(1234, MessageType::Query, OpCode::Query);
-    message.queries.push(Query::query(
-        Name::from_str(&format!("{DOMAIN}."))?,
-        RecordType::A,
-    ));
+    message
+        .queries
+        .push(Query::query(Name::from_str(&format!("{DOMAIN}."))?, kind));
     socket.send(&message.to_vec()?).await?;
     let mut bytes = [0; 1232];
     let size = timeout(LIMIT, socket.recv(&mut bytes)).await??;
@@ -143,10 +143,14 @@ async fn query(address: std::net::SocketAddr) -> Result<Message> {
     }
     Ok(reply)
 }
-async fn https(address: std::net::Ipv4Addr) -> Result<bool> {
+async fn https(address: IpAddr) -> Result<bool> {
     // curl validates the public CA chain and example.com hostname by default.
     // No proxy, alternate trust store, insecure mode or origin-dial substitution.
     let result = tokio::task::spawn_blocking(move || {
+        let address = match address {
+            IpAddr::V4(ip) => ip.to_string(),
+            IpAddr::V6(ip) => format!("[{ip}]"),
+        };
         Command::new(if cfg!(windows) { "curl.exe" } else { "curl" })
             .env_remove("CURL_CA_BUNDLE")
             .env_remove("SSL_CERT_FILE")
@@ -228,12 +232,17 @@ fn observations() -> Vec<OutboundObservation> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let udp = UdpSocket::bind("127.0.0.1:0").await?;
-    let tcp = TcpListener::bind("127.0.0.1:0").await?;
+    let (loopback, kind) = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => (IpAddr::V4(Ipv4Addr::LOCALHOST), RecordType::A),
+        [flag] if flag == "--ipv6" => (IpAddr::V6(Ipv6Addr::LOCALHOST), RecordType::AAAA),
+        _ => return Err("usage: smartdns_public_probe [--ipv6]".into()),
+    };
+    let udp = UdpSocket::bind((loopback, 0)).await?;
+    let tcp = TcpListener::bind((loopback, 0)).await?;
     // Binding failure is an error; never stop an existing service or change host permissions.
-    let ingress = TcpListener::bind("127.0.0.1:443").await?;
+    let ingress = TcpListener::bind((loopback, 443)).await?;
     let dns_address = udp.local_addr()?;
-    let mut doc = document(dns_address, tcp.local_addr()?)?;
+    let mut doc = document(dns_address, tcp.local_addr()?, ingress.local_addr()?)?;
     let (key, trust) = keys()?;
     let node = DnsNode::new(Deployment::in_memory(id(1), trust));
     let owner = Arc::clone(node.deployment());
@@ -280,36 +289,37 @@ async fn main() -> Result<()> {
             Ok(())
         });
         sleep(Duration::from_millis(250)).await;
-        let reply = query(dns_address).await?;
+        let reply = query(dns_address, kind).await?;
         if reply.metadata.response_code != ResponseCode::NoError {
             return Err("SmartDNS positive answer refused".into());
         }
         let [record] = reply.answers.as_slice() else {
             return Err("expected exactly one gateway address".into());
         };
-        let RData::A(address) = &record.data else {
-            return Err("expected gateway IPv4 answer".into());
+        let address = match (kind, &record.data) {
+            (RecordType::A, RData::A(address)) => IpAddr::V4(address.0),
+            (RecordType::AAAA, RData::AAAA(address)) => IpAddr::V6(address.0),
+            _ => return Err("expected gateway answer of the requested family".into()),
         };
-        if address.0 != std::net::Ipv4Addr::LOCALHOST {
+        if address != loopback {
             return Err("unexpected gateway address".into());
         }
-        if !https(address.0).await? {
+        if !https(address).await? {
             return Err("public-origin TLS/HTTP verification failed".into());
         }
-        println!("PASS: SmartDNS answer -> gateway -> checked public origin -> verified HTTPS 200");
+        println!("PASS: SmartDNS {kind} answer {address} -> gateway -> checked public origin -> verified HTTPS 200");
         doc["smartDnsRoutes"] = json!([]);
         publish(&owner, &doc, &key, 2)?;
         sleep(Duration::from_millis(150)).await;
-        if query(dns_address).await?.metadata.response_code != ResponseCode::ServFail {
+        if query(dns_address, kind).await?.metadata.response_code != ResponseCode::ServFail {
             return Err("revoked generation still advertised".into());
         }
-        let ingress =
-            owner.reserve_smartdns_gateway_ingress(id(22), std::net::Ipv4Addr::LOCALHOST.into())?;
+        let ingress = owner.reserve_smartdns_gateway_ingress(id(22), loopback)?;
         match ingress.prepare_for_name(DOMAIN, observations()) {
             Err(error) if error.code() == AdmissionCode::Scope => (),
             _ => return Err("expected current-generation route-scope refusal".into()),
         }
-        if https(address.0).await? {
+        if https(address).await? {
             return Err("cached gateway address still served revoked route".into());
         }
         println!("PASS: route removal/new generation refuses DNS and cached-address HTTPS");

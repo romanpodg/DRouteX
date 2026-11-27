@@ -2,6 +2,15 @@
 
 ## Current execution card
 
+- On 2026-11-27 the approved disposable Debian network namespace allowed the
+  unprivileged `48e6448` IPv4 probe to verify example.com HTTPS 200, then
+  SERVFAIL and refusal of cached-address TLS after route removal. The
+  [native TLS follow-up](P3_06_NEGATIVE_PATH_REVIEW.md#native-dns-to-tls-and-controlled-tls-follow-up)
+  records the same outcome for both A and AAAA with the extended probe and two
+  passing controlled encrypted tests covering the six requested refusals and
+  lifecycle cases. The current preview is still experimental. The raw CodeScene
+  failure and independent external P4-03 review remain open.
+
 - On 2026-11-10 the owner approved qualifying libsqlite3-sys 0.39.1 / SQLite
   3.54.1 on Windows and Debian and adopting it only after success. This addresses
   RUSTSEC-2026-0459, which failed PR127 run 42851496750's dependency/coverage job
