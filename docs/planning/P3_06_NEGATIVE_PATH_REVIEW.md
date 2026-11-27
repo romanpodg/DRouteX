@@ -162,6 +162,22 @@ numeric origin address. It found no confirmed runtime defect in those paths.
 The [CodeScene dispositions](OPEN_DECISIONS.md#p3-06-preview-review-dispositions)
 retain the recorded failed check. Independent external P4-03 review remains open.
 
+## Dependency audit follow-up
+
+Hosted run [46034225668](https://github.com/romanpodg/DRouteX/actions/runs/46034225668)
+on `d628090` rejected transitive `url` 2.5.8 under
+[RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html).
+The first local audit had an updated Git ref and an older advisory checkout.
+Its pass does not establish the result for the current advisory data.
+
+The workspace and four consuming qualification locks select the fixed
+`url` 2.5.9 and its required `form_urlencoded` 1.2.3. There are no new
+dependencies or advisory exceptions. The vendored SQLx source and its
+upstream lock remain the original provenance snapshot. The workspace and all
+seven qualifier audits passed against the synchronized RustSec checkout
+`c5279d0b0c9e8b70df666eb6d1edbabcfd1176bd`, which contains the advisory.
+Hosted coverage and account review require separate evidence on the updated SHA.
+
 ## Acceptance boundary
 
 The owner's earlier native Linux deferral is superseded for these component
