@@ -112,6 +112,7 @@ IPv6/QUIC/application enforcement.
 | D52 | Owner accepted qualification of the exact library with mandatory bounded DRouteX ingress and caller-validation adapters, one absolute500ms attempt and finite3s cleanup. The explicit input/message/candidate/I/O bounds and UDP one-shot/TCP framing limits apply; no production adoption. | P3-02 prerequisite qualification | Direct owner reply2026-10-24 (call_4629a212e9ed46b4ba18deb5d0bcfd02); [contract](P3_02_CLIENT_VALIDATION_CONTRACT.md) |
 | D53 | Owner accepted the complete bounded forwarding profile, including conditional exact-client adoption, immutable numeric public upstream groups, explicit fallback/deadlines, destination/loop checks and owned resource limits. Plaintext-only and unavailable DNSSEC are explicit initial limits. Implementation follows checked PR114 documentation gates. | P3-02 application | Direct owner reply2026-10-28 (call_b35f42de3b6c42afa31321d7242557b7); [contract](P3_02_FORWARDING_CONTRACT.md) |
 | D54 | Owner accepted the complete scoped TTL/negative cache profile: Endpoint/Profile/network-group/generation and upstream/mode/validation isolation; whole-response TTL at most3600s, SOA-backed exact-question negatives at most60s; persistent16MiB/2048 node and2MiB/256 scope limits; bounded FIFO, independent misses and cold generation transitions. No failure caching, stale serving or empty-RDATA repair/profile change. | P3-03 completed through PR117/118/120 and fresh exact-main41292606417; prior failures retained, later tasks planned | Direct owner reply2026-11-01 accepting all choices and requesting implementation plus Project/Roadmap updates; [accepted contract](P3_03_CACHE_CONTRACT.md) and [actual evidence](P3_03_CACHE_REVIEW.md). |
+| D55 | Owner approved qualification of libsqlite3-sys 0.39.1 / SQLite 3.54.1 on Windows and Debian and adoption only after successful checks, addressing RUSTSEC-2026-0459. This supersedes D26's exact native dependency selection. SQLx 0.9.0/Tokio 1.53.3 and the accepted feature/license/storage profile remain unchanged. The existing vendored manifest requires >=0.39.1, <0.40.0; both consuming lockfiles pin 0.39.1. | P1-03 security maintenance within PR127; normal current-head CI/review required | Direct owner reply2026-11-10; [security follow-up](P1_03_SQLITE_SECURITY_UPDATE.md). |
 
 ## P3-02 client-role decision and open qualification
 
@@ -128,6 +129,44 @@ raw failures, host limits, partial probes and supply-chain results. P3-02
 application behavior/resources/adoption were separately accepted in complete D53
 on2026-10-28 after this qualification. Finish current PR114 documentation gates
 before dependent implementation and its own application acceptance checks.
+
+## P3-06 preview review dispositions
+
+On 2026-11-27 the owner removed separate independent human review from the
+merge criteria for experimental [PR #127](https://github.com/romanpodg/DRouteX/pull/127).
+Current-head Codex Code Review and applicable checks remain required. A
+separate external audit and production acceptance remain open.
+
+The [focused local security review](../security/PREVIEW_SECURITY_REVIEW.md) of
+`885de50` found no confirmed exploitable defect in its inspected scope. Two
+non-blocking observations remain owned by P4-03/P4-04 before production
+acceptance: whether strict post-parse deadline completion needs an additional
+timestamp check, and whether the direct-ingress port rule should match the
+DNS-readiness listener/route port rule. Neither was established as a grant
+bypass. Do not infer an approved stronger guarantee or change port semantics
+from the review alone. Independent external security review remains open.
+
+CodeScene [8322184](https://codescene.io/projects/86145/delta/results/8322184)
+failed on PR127 head `aab4cb9d642820a61f55db27125b1d2ca030f315`.
+The raw check remains failed. The following dispositions cover minor
+maintainability risks, not parser security acceptance or a required-check waiver.
+P3-06/P4-02/P4-03 own these items; reassess them before production acceptance.
+
+The [8364996 analysis](https://codescene.io/projects/86145/delta/results/8364996)
+on head `48e64489918f4808adee6afad0f38a8e2f84102f` against `main` at `836d655`
+failed the new-code and critical-rule gates. The hotspot gate passed. Both
+critical findings are in test code: `live_gateway_controls_dns_answers` and
+`changing_authority_stops_both_directions`. The standards and contract reviews
+found no behavioral defect in the flagged application paths. Their production
+code matches the focused review baseline `885de50`.
+
+| Item | Finding, impact, rationale and evidence | Revisit trigger |
+|---|---|---|
+| P3-06-PREVIEW-LIFECYCLE | CodeScene 8364996 scores `preview.rs` 8.13. The listener loop, bounded drain and readiness predicates carry distinct checks for task ownership, the current generation, bound socket and inventory. Additional grouping solely for the score would obscure these checks. Keep the maintenance deferral with the task-join, forced-abort and readiness withdrawal regressions. | Changes to shutdown, binding validation, quotas or readiness lifetime. |
+| P3-06-PREVIEW-RELAY | CodeScene 8364996 scores `relay.rs` 9.69, with argument-count findings for the connection and transfer helpers. The parameters carry admitted work, cancellation, activity and separate byte/operation limits. Keep these explicit while the half-close, idle-timeout and changing-authority regressions cover the relay. | Changes to byte accounting, cancellation or idle/lifetime semantics. |
+| P3-06-PREVIEW-TLS | CodeScene 8364996 scores `tls_metadata.rs` 8.28. The compound guards check TLS version/length, full consumption, cipher/compression and SNI type/ASCII/name constraints at an untrusted-input boundary. Splitting the guards for the score would distribute related rejection conditions. Prefix/fragment, malformed/duplicate/encrypted-name and bounded-reader regressions pass. Retain the explicit checks pending independent parser security review. | Independent P4-03 security review or any change to the parser version, accepted grammar, limits or hostname handling. |
+| P3-06-PREVIEW-API | Preview/session signatures carry separately sourced deployment, bound sockets, shutdown, resolver, outbound observations and readiness output. Argument count alone is not evidence of incorrect provenance. Retain existing public signatures while their host composition is still experimental; no new abstraction is introduced solely for a score. | Host/runtime integration or a concrete caller-maintenance defect; preserve source provenance and shutdown ownership. |
+| P3-06-PREVIEW-TESTS | `smartdns.rs`, `negative.rs`, `tls_acceptance.rs` and the manual `smartdns_public_probe.rs` contain multi-step validation. Their orchestration scores are outside the owner's independent metric scope. Preserve the explicit positive controls, refusals, lifecycle and certificate assertions. | A concrete test correctness or reliability defect, or changes to the behavior being verified. |
 
 ## P3-06 foundation review dispositions
 
