@@ -223,7 +223,13 @@ The follow-up fixture retries `AddrInUse` and `PermissionDenied` on either
 bind under the existing 64-candidate and five-second setup bounds, releasing
 any incomplete pair before trying another candidate. A regression injects
 both errors at the UDP bind and requires a complete same-address pair.
-Native Windows verification of the follow-up remains pending.
+
+In PR #128's initial run on `471f23c`, the hosted Windows workspace job
+passed. Both previously failing cases and the new UDP bind regression passed
+in the default, no-default-features and experimental workspace profiles.
+The dependency job failed on a separate RustSec advisory, and the coverage
+upload job was skipped. [Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46451945406/job/141964538090),
+[Dependency update](P1_05_SNAPSHOT_REVIEW.md#transitive-verifier-dependency-update)
 
 On Debian 13.7 with Rust 1.99.0, the compiled DNS suites ran as an
 unprivileged UID and passed 115 tests without default features and 124 with

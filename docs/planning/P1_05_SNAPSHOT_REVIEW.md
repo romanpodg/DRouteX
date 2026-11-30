@@ -189,3 +189,27 @@ dispositions and revisit triggers are recorded under P1-05-CS in OPEN_DECISIONS;
 no suppression or score-only refactoring is applied. Current-head final review/checks
 and ordinary protected merge policy remain mandatory. The next implementation task
 is P1-06, after PR9 merges, with its own durable design and failure evidence.
+
+## Transitive verifier dependency update
+
+On 2026-11-30, PR #128 head `471f23cd70eaecc1cae4179f6beb4f3e95c4aaf1`
+failed the dependency audit for `curve25519-dalek` 5.0.0. RustSec lists 5.1.0 as
+the first fixed release for an AVX-512 arithmetic defect. The workspace and
+secret qualification lockfiles now resolve 5.1.0 with the `digest` feature via
+`ed25519-dalek` 3.0.0 with defaults disabled. The update changes only the locked
+package version and checksum in each graph. The BSD-3-Clause archive and
+packaged license hashes match the updated inventory.
+[Audit job](https://github.com/romanpodg/DRouteX/actions/runs/46451945406/job/141964537829),
+[RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0620.html),
+[Registry release](https://crates.io/crates/curve25519-dalek/5.1.0),
+[Verifier inventory](../operations/SNAPSHOT_VERIFIER_INVENTORY.csv)
+
+Cargo-deny 0.20.2 passed advisories, bans, licenses and sources for both
+graphs with the synchronized RustSec database at
+`8cfccd2c20916f01964332b40623bc7cb8e1f211`. All 17 isolated qualification
+tests passed on Debian 13.7 with Rust 1.99.0. All 13 application security
+tests and three doctests passed. The two protected-file tests initially
+failed under the sandbox root process and from a root-only checkout. They
+passed as an unprivileged UID in a disposable copy with writable fixture
+directories. Hosted Windows qualification and exact-head PR review remain
+required for adoption.
