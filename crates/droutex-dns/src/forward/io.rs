@@ -556,11 +556,21 @@ pub(crate) async fn inventory_checkpoint_fixture(
     use crate::clock::Refresh;
     use hickory_net::runtime::{DnsUdpSocket, RuntimeProvider};
     use std::collections::BTreeSet;
-    use tokio::{sync::watch, time::timeout};
-    let (listener, peer) = crate::tests::paired_loopback("127.0.0.1".parse().unwrap())
-        .await
-        .unwrap();
-    let address = listener.local_addr().unwrap();
+    use tokio::{net::TcpListener, sync::watch, time::timeout};
+    enum Peer {
+        Tcp(TcpListener),
+        Udp(UdpSocket),
+    }
+    let peer = if tcp {
+        Peer::Tcp(TcpListener::bind("127.0.0.1:0").await.unwrap())
+    } else {
+        Peer::Udp(UdpSocket::bind("127.0.0.1:0").await.unwrap())
+    };
+    let address = match &peer {
+        Peer::Tcp(listener) => listener.local_addr(),
+        Peer::Udp(socket) => socket.local_addr(),
+    }
+    .unwrap();
     let source = Arc::new(Mutex::new(Ok(BTreeSet::new())));
     let inventory = Arc::new(Inventory::fixture(Arc::clone(&source)));
     let refresh = Arc::new(Refresh::new());
@@ -583,19 +593,22 @@ pub(crate) async fn inventory_checkpoint_fixture(
         .store(true, Ordering::Relaxed);
     let provider = Provider(Arc::clone(&budget));
     let operation = async {
-        if tcp {
-            let stream = provider.connect_tcp(address, None, Some(ATTEMPT)).await;
-            let refused = stream.is_err();
-            drop(stream);
-            refused
-        } else {
-            let socket = provider
-                .bind_udp("0.0.0.0:0".parse().unwrap(), address)
-                .await
-                .unwrap();
-            let sent = poll_fn(|context| socket.poll_send_to(context, b"one", address)).await;
-            drop(socket);
-            sent.is_err()
+        match &peer {
+            Peer::Tcp(_) => {
+                let stream = provider.connect_tcp(address, None, Some(ATTEMPT)).await;
+                let refused = stream.is_err();
+                drop(stream);
+                refused
+            }
+            Peer::Udp(_) => {
+                let socket = provider
+                    .bind_udp("0.0.0.0:0".parse().unwrap(), address)
+                    .await
+                    .unwrap();
+                let sent = poll_fn(|context| socket.poll_send_to(context, b"one", address)).await;
+                drop(socket);
+                sent.is_err()
+            }
         }
     };
     let changed =
@@ -618,23 +631,27 @@ pub(crate) async fn inventory_checkpoint_fixture(
     .await
     .unwrap();
     budget.finish_inventory().await.unwrap();
-    let mut bytes = [0; 8];
     assert!(
         refused,
         "new socket I/O used inventory cached before checkpoint wait"
     );
-    assert!(
-        timeout(Duration::from_millis(100), listener.accept())
-            .await
-            .is_err(),
-        "connected after target became self"
-    );
-    assert!(
-        timeout(Duration::from_millis(100), peer.recv_from(&mut bytes))
-            .await
-            .is_err(),
-        "sent after target became self"
-    );
+    match peer {
+        Peer::Tcp(listener) => assert!(
+            timeout(Duration::from_millis(100), listener.accept())
+                .await
+                .is_err(),
+            "connected after target became self"
+        ),
+        Peer::Udp(socket) => {
+            let mut bytes = [0; 8];
+            assert!(
+                timeout(Duration::from_millis(100), socket.recv_from(&mut bytes))
+                    .await
+                    .is_err(),
+                "sent after target became self"
+            );
+        }
+    }
     assert_eq!(budget.counters.write_operations.load(Ordering::Relaxed), 0);
     assert_eq!(budget.counters.sockets.load(Ordering::Relaxed), 0);
 }

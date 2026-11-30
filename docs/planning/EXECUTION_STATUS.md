@@ -2,6 +2,19 @@
 
 ## Current execution card
 
+- PR #127 merged into `main`
+  on 2026-11-28 at `67c0e9802fa921023ff6a88ed692ddeaeaf99db6`. Its final head
+  passed all 11 Foundation jobs, both Codecov patch checks and Codex Code
+  Review. The exact-main run passed all 11 jobs on its second attempt. The
+  first attempt had Windows socket setup failures, and the final-head
+  CodeScene check failed.
+  [Merge verification](P3_06_NEGATIVE_PATH_REVIEW.md#pr-127-merge-verification)
+- P3-06 and P4-02/P4-03 remain in progress. Native Debian evidence covers
+  the experimental direct DNS-to-TLS path and controlled refusals. The
+  independent P4-03 parser review and production acceptance remain open.
+  P4-04 has preview relay evidence. Its backlog status remains `planned`
+  while P4-02 and P4-03 are open.
+
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
   normal authorization-clock maintenance. The
   [checkpoint follow-up](P3_06_NEGATIVE_PATH_REVIEW.md#relay-checkpoint-follow-up)

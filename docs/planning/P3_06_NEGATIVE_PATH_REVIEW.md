@@ -196,6 +196,57 @@ bytes when the route is revoked during another checkpoint wait. The
 [owner's review decision](OPEN_DECISIONS.md#p3-06-preview-review-dispositions)
 applies to this experimental PR.
 
+## PR 127 merge verification
+
+PR #127 merged into `main`
+on 2026-11-28 at `67c0e9802fa921023ff6a88ed692ddeaeaf99db6`. Its final head
+`73ba0caae215d306e7229c53fe9dc2421eb38a97` passed all 11 Foundation jobs
+and both Codecov patch checks. Codex Code Review reported no major issues
+on that head. Both inline review threads were resolved. The final-head
+CodeScene check failed. [PR #127](https://github.com/romanpodg/DRouteX/pull/127),
+[Foundation run 46043012367](https://github.com/romanpodg/DRouteX/actions/runs/46043012367),
+[Codex Code Review](https://github.com/romanpodg/DRouteX/pull/127#issuecomment-7224629681),
+[CodeScene 8636660](https://codescene.io/projects/86145/delta/results/8636660)
+
+The Windows workspace job in the first attempt of exact-main run 46119181548
+passed 111 no-default-features DNS tests and failed two. Both
+`validated_udp_tc_uses_tcp_at_same_pinned_target_without_datagram_retry` and
+`invalid_udp_frames_use_only_explicit_fallback_and_never_authorize_tcp`
+returned Windows socket error 10013 (`PermissionDenied`) from shared
+UDP/TCP fixture setup before the DNS exchange. The bind that returned the
+error is unknown. Attempt 2 passed all 11 jobs at the same merge commit,
+including the planning/backend coverage job.
+[First Windows attempt](https://github.com/romanpodg/DRouteX/actions/runs/46119181548/job/140899683249),
+[Exact-main run](https://github.com/romanpodg/DRouteX/actions/runs/46119181548)
+
+The follow-up fixture retries `AddrInUse` and `PermissionDenied` on either
+bind under the existing 64-candidate and five-second setup bounds, releasing
+any incomplete pair before trying another candidate. A regression injects
+both errors at the UDP bind and requires a complete same-address pair.
+
+In PR #128's initial run on `471f23c`, the hosted Windows workspace job
+passed. Both previously failing cases and the new UDP bind regression passed
+in the default, no-default-features and experimental workspace profiles.
+The dependency job failed on a separate RustSec advisory, and the coverage
+upload job was skipped. [Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46451945406/job/141964538090),
+[Dependency update](P1_05_SNAPSHOT_REVIEW.md#transitive-verifier-dependency-update)
+
+On `a69c4d6`, the next Windows no-default-features run passed 113 DNS tests
+and failed `checkpoint_before_first_socket_poll_rechecks_changed_self_inventory`
+with socket error 10013 during paired loopback setup. The checkpoint fixture
+now binds only the protocol under test. Each case still checks refusal before
+I/O, observes the matching peer, and requires zero writes and released sockets.
+The focused checkpoint regression passed for both transports on Debian 13.7.
+[Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46453946152/job/141971682936)
+
+On Debian 13.7 with Rust 1.99.0, the compiled DNS suites ran as an
+unprivileged UID and passed 115 tests without default features and 124 with
+all features. Returning immediately on UDP bind failure made the new
+regression fail with injected `PermissionDenied`; the tested source was
+restored. Formatting, all-targets/all-features DNS Clippy and planning
+validation passed. The earlier sandbox run failed socket and inventory
+checks, and the unrestricted root run failed the durable-store UID check.
+
 ## Acceptance boundary
 
 The owner's earlier native Linux deferral is superseded for these component

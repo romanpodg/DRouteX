@@ -14,10 +14,13 @@ records the separate encrypted network behavior and the open review boundary.
 
 The owner authorized the P4-02 through P4-04 tasks while P3-06 remains open.
 The owner separately authorized isolated qualification of the candidate below.
-Subsequent owner authorization covers continued implementation. The current
-worktree integrates this parser behind the non-default `experimental-tls`
-feature for a preview listener; it does not grant production readiness. The
-independent security audit and real DNS-to-TLS acceptance remain outstanding.
+Subsequent owner authorization covers continued implementation. PR #127
+merged the parser composition behind the non-default `experimental-tls`
+feature for the preview listener. Hosted qualification and Codex Code Review
+completed. The native Debian probe established the experimental direct
+DNS-to-TLS path. Independent parser security review and production acceptance
+remain open.
+[Merge verification](P3_06_NEGATIVE_PATH_REVIEW.md#pr-127-merge-verification)
 
 Candidate for isolated qualification: `tls-parser` 0.12.2. The crates.io
 metadata declares MIT/Apache-2.0 and Rust 1.63, compatible with the current

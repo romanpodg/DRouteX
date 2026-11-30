@@ -1,6 +1,6 @@
 # Implementation backlog
 
-**P3-06, P4-02 and isolated P4-03 qualification are in progress.**
+**P3-06, P4-02 and P4-03 remain in progress after the experimental SmartDNS/TLS merge.**
 
 Accepted scope: CR-0001, DNS/proxy MVP before tunnels. See [ADR-0016](../architecture/adr/ADR-0016-dns-proxy-mvp-before-tunnels.md).
 

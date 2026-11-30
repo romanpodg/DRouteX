@@ -115,7 +115,11 @@ preserves both failed main runs, reviewed fixes and the P3-02 empty-RDATA deferr
 Repository Roadmap/backlog reflect completion; external GitHub Project access
 remains blocked by the integration. The owner authorized P3-04 and selected BLOCK NXDOMAIN before profile-local
 records on 2026-11-02. P3-04 completed through PR122 and exact-main
-41344649618. P3-05 completed through PR124 and exact-main 41428157616; P3-06 is in progress under the accepted binding profile; later tasks remain planned.
+41344649618. P3-05 completed through PR124 and exact-main 41428157616.
+PR127 merged the experimental SmartDNS-to-TLS preview. P3-06 and P4-02/P4-03
+remain in progress.
+The P4-04 preview relay contributes evidence while its prerequisites remain open.
+[Current acceptance gates](EXECUTION_STATUS.md#current-execution-card)
 
 Finish and merge each authorized implementation PR before starting the next.
 Subsequent work follows the DAG and owning acceptance contracts. P1-06 library
