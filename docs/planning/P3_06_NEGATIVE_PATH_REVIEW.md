@@ -231,6 +231,14 @@ The dependency job failed on a separate RustSec advisory, and the coverage
 upload job was skipped. [Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46451945406/job/141964538090),
 [Dependency update](P1_05_SNAPSHOT_REVIEW.md#transitive-verifier-dependency-update)
 
+On `a69c4d6`, the next Windows no-default-features run passed 113 DNS tests
+and failed `checkpoint_before_first_socket_poll_rechecks_changed_self_inventory`
+with socket error 10013 during paired loopback setup. The checkpoint fixture
+now binds only the protocol under test. Each case still checks refusal before
+I/O, observes the matching peer, and requires zero writes and released sockets.
+The focused checkpoint regression passed for both transports on Debian 13.7.
+[Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46453946152/job/141971682936)
+
 On Debian 13.7 with Rust 1.99.0, the compiled DNS suites ran as an
 unprivileged UID and passed 115 tests without default features and 124 with
 all features. Returning immediately on UDP bind failure made the new
