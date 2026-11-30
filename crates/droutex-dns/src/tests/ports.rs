@@ -14,24 +14,30 @@ const SETUP: Duration = Duration::from_secs(5);
 
 pub(crate) async fn paired_loopback(ip: IpAddr) -> io::Result<(TcpListener, UdpSocket)> {
     let deadline = Instant::now() + SETUP;
-    timeout_at(deadline, paired_with(ip, TcpListener::bind, deadline))
-        .await
-        .map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::TimedOut,
-                "dual-protocol fixture setup expired",
-            )
-        })?
+    timeout_at(
+        deadline,
+        paired_with(ip, UdpSocket::bind, TcpListener::bind, deadline),
+    )
+    .await
+    .map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::TimedOut,
+            "dual-protocol fixture setup expired",
+        )
+    })?
 }
 
-async fn paired_with<F, B>(
+async fn paired_with<UdpBind, TcpBind, UdpFuture, TcpFuture>(
     ip: IpAddr,
-    mut tcp_bind: B,
+    mut udp_bind: UdpBind,
+    mut tcp_bind: TcpBind,
     deadline: Instant,
 ) -> io::Result<(TcpListener, UdpSocket)>
 where
-    F: Future<Output = io::Result<TcpListener>>,
-    B: FnMut(SocketAddr) -> F,
+    UdpBind: FnMut(SocketAddr) -> UdpFuture,
+    TcpBind: FnMut(SocketAddr) -> TcpFuture,
+    UdpFuture: Future<Output = io::Result<UdpSocket>>,
+    TcpFuture: Future<Output = io::Result<TcpListener>>,
 {
     if !ip.is_loopback() {
         return Err(io::Error::new(
@@ -46,14 +52,19 @@ where
     for _ in 0..CANDIDATES {
         setup_current(deadline)?;
         // TCP and UDP have distinct availability/exclusion sets on Windows.
-        // Pick an OS-allocated UDP candidate and keep it until TCP also binds.
-        let udp = UdpSocket::bind(SocketAddr::new(ip, 0)).await?;
-        let address = udp.local_addr()?;
-        setup_current(deadline)?;
-        match tcp_bind(address).await {
-            Ok(tcp) => {
+        // A failed attempt drops any socket before selecting another port.
+        let pair = match udp_bind(SocketAddr::new(ip, 0)).await {
+            Ok(udp) => {
+                let address = udp.local_addr()?;
                 setup_current(deadline)?;
-                return Ok((tcp, udp));
+                tcp_bind(address).await.map(|tcp| (tcp, udp))
+            }
+            Err(error) => Err(error),
+        };
+        match pair {
+            Ok(pair) => {
+                setup_current(deadline)?;
+                return Ok(pair);
             }
             Err(error)
                 if matches!(
@@ -65,9 +76,6 @@ where
             }
             Err(error) => return Err(error),
         }
-        // This candidate is not a running fixture. Release it before selecting
-        // another; there is no query, admission, upstream attempt or deadline reset.
-        drop(udp);
     }
     Err(last)
 }
@@ -84,12 +92,41 @@ fn setup_current(deadline: Instant) -> io::Result<()> {
 }
 
 #[tokio::test]
+async fn unavailable_udp_bind_selects_a_new_candidate() {
+    let mut udp_attempts = 0;
+    let (tcp, udp) = paired_with(
+        "127.0.0.1".parse().unwrap(),
+        |address| {
+            udp_attempts += 1;
+            let error = match udp_attempts {
+                1 => Some(io::ErrorKind::PermissionDenied),
+                2 => Some(io::ErrorKind::AddrInUse),
+                _ => None,
+            };
+            async move {
+                match error {
+                    Some(kind) => Err(io::Error::from(kind)),
+                    None => UdpSocket::bind(address).await,
+                }
+            }
+        },
+        TcpListener::bind,
+        Instant::now() + SETUP,
+    )
+    .await
+    .unwrap();
+    assert!(udp_attempts >= 3);
+    assert_eq!(tcp.local_addr().unwrap(), udp.local_addr().unwrap());
+}
+
+#[tokio::test]
 async fn unavailable_candidate_is_released_before_a_complete_pair_is_published() {
     use std::sync::{Arc, Mutex};
     let seen = Arc::new(Mutex::new(Vec::<SocketAddr>::new()));
     let record = Arc::clone(&seen);
     let (tcp, udp) = paired_with(
         "127.0.0.1".parse().unwrap(),
+        UdpSocket::bind,
         move |address| {
             let record = Arc::clone(&record);
             async move {
@@ -131,13 +168,22 @@ async fn unavailable_candidate_is_released_before_a_complete_pair_is_published()
 
 #[tokio::test]
 async fn unavailable_pair_exhaustion_is_finite_and_preserves_the_last_error() {
-    use std::sync::{Arc, Mutex};
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let record = Arc::clone(&seen);
+    let reserved = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let address = reserved.local_addr().unwrap();
+    let mut reserved = Some(reserved);
+    let mut attempts = 0;
     let result = paired_with(
-        "127.0.0.1".parse().unwrap(),
-        move |address| {
-            record.lock().unwrap().push(address);
+        address.ip(),
+        |_| {
+            attempts += 1;
+            std::future::ready(if attempts == CANDIDATES {
+                Ok(reserved.take().unwrap())
+            } else {
+                Err(io::Error::from(io::ErrorKind::AddrInUse))
+            })
+        },
+        |candidate| {
+            assert_eq!(candidate, address);
             std::future::ready(Err::<TcpListener, _>(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "fixture reservation",
@@ -147,12 +193,9 @@ async fn unavailable_pair_exhaustion_is_finite_and_preserves_the_last_error() {
     )
     .await;
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
-    let last = {
-        let seen = seen.lock().unwrap();
-        assert_eq!(seen.len(), 64);
-        *seen.last().unwrap()
-    };
-    drop(UdpSocket::bind(last).await.unwrap());
+    assert_eq!(attempts, 64);
+    assert!(reserved.is_none());
+    drop(UdpSocket::bind(address).await.unwrap());
 }
 
 #[tokio::test]
@@ -162,6 +205,7 @@ async fn cancelled_pair_setup_releases_its_unpublished_udp_socket() {
     let task = tokio::spawn(async move {
         paired_with(
             "127.0.0.1".parse().unwrap(),
+            UdpSocket::bind,
             move |address| {
                 published.take().unwrap().send(address).unwrap();
                 std::future::pending::<io::Result<TcpListener>>()

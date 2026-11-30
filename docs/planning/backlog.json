@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "P3-06, P4-02 and isolated P4-03 qualification are in progress",
+  "status": "P3-06, P4-02 and P4-03 remain in progress after the experimental SmartDNS/TLS merge",
   "date": "2026-11-02",
   "phases": {
     "P0": "Foundation",
