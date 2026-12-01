@@ -1,7 +1,9 @@
 # DRouteX project instructions
 
-These instructions apply only to this repository. User communication is Russian;
-code and technical documentation are English. Reuse existing decisions and work.
+These instructions apply only to this repository. Use English for project chats,
+code, comments, user-facing text, documentation, commit messages, issues, and pull
+requests. Preserve original language in archived specifications and recorded
+evidence. Reuse existing decisions and work.
 
 ## Start here and resolve authority
 
