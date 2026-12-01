@@ -177,43 +177,61 @@ impl<R> ObservedHello<R> {
     }
 }
 
-/// Read one ClientHello under a fixed deadline and bounded number of reads.
+/// Read and inspect one ClientHello before a fixed deadline with bounded reads.
 /// This does not authenticate the peer or grant permission to forward bytes.
 pub async fn read_hello<R: tokio::io::AsyncRead + Unpin>(
-    mut reader: R,
+    reader: R,
     deadline: tokio::time::Instant,
 ) -> Result<ObservedHello<R>, HelloError> {
-    use tokio::io::AsyncReadExt;
+    read_hello_with_clock(reader, deadline, tokio::time::Instant::now).await
+}
+
+async fn read_hello_with_clock<R: tokio::io::AsyncRead + Unpin>(
+    mut reader: R,
+    deadline: tokio::time::Instant,
+    mut now: impl FnMut() -> tokio::time::Instant,
+) -> Result<ObservedHello<R>, HelloError> {
     let mut bytes = Vec::new();
+    let mut chunk = [0u8; 1024];
     for _ in 0..MAX_READS {
-        if tokio::time::Instant::now() >= deadline {
-            return Err(HelloError::Invalid);
-        }
-        let mut chunk = [0u8; 1024];
-        let room = MAX_INPUT - bytes.len();
-        if room == 0 {
-            return Err(HelloError::Limit);
-        }
-        let size = tokio::time::timeout_at(deadline, reader.read(&mut chunk[..room.min(1024)]))
-            .await
-            .map_err(|_| HelloError::Invalid)?
-            .map_err(|_| HelloError::Invalid)?;
-        if tokio::time::Instant::now() >= deadline || size == 0 {
-            return Err(HelloError::Invalid);
-        }
+        let room = (MAX_INPUT - bytes.len()).min(chunk.len());
+        let size = read_hello_chunk(&mut reader, &mut chunk[..room], deadline, &mut now).await?;
         bytes.extend_from_slice(&chunk[..size]);
-        match inspect(&bytes)? {
-            Inspection::Pending => (),
-            Inspection::Complete(name) => {
-                return Ok(ObservedHello {
-                    name,
-                    bytes,
-                    stream: reader,
-                });
+        if let Inspection::Complete(name) = inspect(&bytes)? {
+            if now() >= deadline {
+                return Err(HelloError::Invalid);
             }
+            return Ok(ObservedHello {
+                name,
+                bytes,
+                stream: reader,
+            });
         }
     }
     Err(HelloError::Limit)
+}
+
+async fn read_hello_chunk<R: tokio::io::AsyncRead + Unpin>(
+    reader: &mut R,
+    chunk: &mut [u8],
+    deadline: tokio::time::Instant,
+    now: &mut impl FnMut() -> tokio::time::Instant,
+) -> Result<usize, HelloError> {
+    use tokio::io::AsyncReadExt;
+    if now() >= deadline {
+        return Err(HelloError::Invalid);
+    }
+    if chunk.is_empty() {
+        return Err(HelloError::Limit);
+    }
+    let size = tokio::time::timeout_at(deadline, reader.read(chunk))
+        .await
+        .map_err(|_| HelloError::Invalid)?
+        .map_err(|_| HelloError::Invalid)?;
+    if now() >= deadline || size == 0 {
+        return Err(HelloError::Invalid);
+    }
+    Ok(size)
 }
 
 #[cfg(test)]
@@ -334,6 +352,25 @@ pub(crate) mod tests {
             read_hello(server, Instant::now() + Duration::from_millis(30)).await,
             Err(HelloError::Invalid)
         ));
+    }
+
+    #[tokio::test]
+    async fn reader_refuses_hello_inspection_that_finishes_at_deadline() {
+        let bytes = synthetic(&sni(b"origin.example.test"));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let before = deadline - Duration::from_millis(1);
+        for finished_at in [before, deadline, deadline + Duration::from_millis(1)] {
+            let mut times = [before, before, finished_at].into_iter();
+            let result =
+                read_hello_with_clock(bytes.as_slice(), deadline, || times.next().unwrap()).await;
+            if finished_at < deadline {
+                let hello = result.unwrap();
+                assert_eq!(hello.name().as_str(), "origin.example.test");
+                assert_eq!(hello.bytes(), bytes);
+            } else {
+                assert!(matches!(result, Err(HelloError::Invalid)), "{result:?}");
+            }
+        }
     }
 
     #[test]

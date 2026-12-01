@@ -2,6 +2,11 @@
 
 ## Current execution card
 
+- The P4-03 follow-up enforces the existing ClientHello deadline through a
+  successful parse and verifies the boundary with an injected clock. The
+  independent parser review and external gateway ingress acceptance remain open.
+  [Deadline evidence](P4_03_TLS_PARSER_CANDIDATE.md#clienthello-deadline-follow-up)
+
 - PR #127 merged into `main`
   on 2026-11-28 at `67c0e9802fa921023ff6a88ed692ddeaeaf99db6`. Its final head
   passed all 11 Foundation jobs, both Codecov patch checks and Codex Code
