@@ -191,40 +191,47 @@ async fn read_hello_with_clock<R: tokio::io::AsyncRead + Unpin>(
     deadline: tokio::time::Instant,
     mut now: impl FnMut() -> tokio::time::Instant,
 ) -> Result<ObservedHello<R>, HelloError> {
-    use tokio::io::AsyncReadExt;
     let mut bytes = Vec::new();
+    let mut chunk = [0u8; 1024];
     for _ in 0..MAX_READS {
-        if now() >= deadline {
-            return Err(HelloError::Invalid);
-        }
-        let mut chunk = [0u8; 1024];
-        let room = MAX_INPUT - bytes.len();
-        if room == 0 {
-            return Err(HelloError::Limit);
-        }
-        let size = tokio::time::timeout_at(deadline, reader.read(&mut chunk[..room.min(1024)]))
-            .await
-            .map_err(|_| HelloError::Invalid)?
-            .map_err(|_| HelloError::Invalid)?;
-        if now() >= deadline || size == 0 {
-            return Err(HelloError::Invalid);
-        }
+        let room = (MAX_INPUT - bytes.len()).min(chunk.len());
+        let size = read_hello_chunk(&mut reader, &mut chunk[..room], deadline, &mut now).await?;
         bytes.extend_from_slice(&chunk[..size]);
-        match inspect(&bytes)? {
-            Inspection::Pending => (),
-            Inspection::Complete(name) => {
-                if now() >= deadline {
-                    return Err(HelloError::Invalid);
-                }
-                return Ok(ObservedHello {
-                    name,
-                    bytes,
-                    stream: reader,
-                });
+        if let Inspection::Complete(name) = inspect(&bytes)? {
+            if now() >= deadline {
+                return Err(HelloError::Invalid);
             }
+            return Ok(ObservedHello {
+                name,
+                bytes,
+                stream: reader,
+            });
         }
     }
     Err(HelloError::Limit)
+}
+
+async fn read_hello_chunk<R: tokio::io::AsyncRead + Unpin>(
+    reader: &mut R,
+    chunk: &mut [u8],
+    deadline: tokio::time::Instant,
+    now: &mut impl FnMut() -> tokio::time::Instant,
+) -> Result<usize, HelloError> {
+    use tokio::io::AsyncReadExt;
+    if now() >= deadline {
+        return Err(HelloError::Invalid);
+    }
+    if chunk.is_empty() {
+        return Err(HelloError::Limit);
+    }
+    let size = tokio::time::timeout_at(deadline, reader.read(chunk))
+        .await
+        .map_err(|_| HelloError::Invalid)?
+        .map_err(|_| HelloError::Invalid)?;
+    if now() >= deadline || size == 0 {
+        return Err(HelloError::Invalid);
+    }
+    Ok(size)
 }
 
 #[cfg(test)]

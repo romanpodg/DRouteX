@@ -17,6 +17,12 @@ Clippy and planning checks also passed. The sandboxed suite reported 28 failures
 in cases that require local sockets or live address inventory, before the
 unprivileged loopback-enabled rerun.
 
+On PR #129 head `31b13f8`, [CodeScene 8691340](https://codescene.io/projects/86145/delta/results/8691340)
+failed its critical rule for the reader loop. [Codex Code Review](https://github.com/romanpodg/DRouteX/pull/129#issuecomment-7321448417)
+completed without findings on that head. The follow-up separates bounded socket
+reads from inspection and preserves the byte, read-count, deadline and error
+boundaries. The original CodeScene check remains failed on that head.
+
 ## Review and preview integration
 
 On 2026-11-07 a [focused local security review](../security/PREVIEW_SECURITY_REVIEW.md)
