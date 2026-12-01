@@ -31,10 +31,13 @@ Direct owner instructions take precedence over repository and skill guidance.
 - MVP is DNS routing and separately authorized TCP proxying on one Linux VPS.
   Tunnels, managed protocol engines and privileged network execution are post-MVP.
   Debian 13 x86_64 is the first native acceptance target; Windows is the development host.
-- The owner authorized roadmap continuation, GitHub commits/pushes, PR creation and
-  monitoring, and autonomous normal merges subject to the review/check policy below.
-  Production deployment, new infrastructure/costs, force-pushes, protection changes
-  and generic privileged host operations require separate authorization.
+- On 2026-12-02 the owner reaffirmed standing authorization for `romanpodg/DRouteX`.
+  Continue the approved roadmap autonomously and make routine implementation decisions.
+  Commit and push to working branches, open and monitor PRs, request Codex Code Review,
+  and push follow-up fixes directly to the owning PR. Merge under the review and check
+  policy below. Architecture or MVP scope changes, production deployment, new
+  infrastructure or costs, force-pushes, protection changes and generic privileged host
+  operations require separate authorization.
 - On 2026-10-23 the owner explicitly authorized using the owner's authenticated
   GitHub account to comment in `romanpodg/DRouteX` PRs and request Codex review there,
   including `@codex review`, to improve code and fix bugs. This permission persists
