@@ -177,16 +177,24 @@ impl<R> ObservedHello<R> {
     }
 }
 
-/// Read one ClientHello under a fixed deadline and bounded number of reads.
+/// Read and inspect one ClientHello before a fixed deadline with bounded reads.
 /// This does not authenticate the peer or grant permission to forward bytes.
 pub async fn read_hello<R: tokio::io::AsyncRead + Unpin>(
+    reader: R,
+    deadline: tokio::time::Instant,
+) -> Result<ObservedHello<R>, HelloError> {
+    read_hello_with_clock(reader, deadline, tokio::time::Instant::now).await
+}
+
+async fn read_hello_with_clock<R: tokio::io::AsyncRead + Unpin>(
     mut reader: R,
     deadline: tokio::time::Instant,
+    mut now: impl FnMut() -> tokio::time::Instant,
 ) -> Result<ObservedHello<R>, HelloError> {
     use tokio::io::AsyncReadExt;
     let mut bytes = Vec::new();
     for _ in 0..MAX_READS {
-        if tokio::time::Instant::now() >= deadline {
+        if now() >= deadline {
             return Err(HelloError::Invalid);
         }
         let mut chunk = [0u8; 1024];
@@ -198,13 +206,16 @@ pub async fn read_hello<R: tokio::io::AsyncRead + Unpin>(
             .await
             .map_err(|_| HelloError::Invalid)?
             .map_err(|_| HelloError::Invalid)?;
-        if tokio::time::Instant::now() >= deadline || size == 0 {
+        if now() >= deadline || size == 0 {
             return Err(HelloError::Invalid);
         }
         bytes.extend_from_slice(&chunk[..size]);
         match inspect(&bytes)? {
             Inspection::Pending => (),
             Inspection::Complete(name) => {
+                if now() >= deadline {
+                    return Err(HelloError::Invalid);
+                }
                 return Ok(ObservedHello {
                     name,
                     bytes,
@@ -334,6 +345,25 @@ pub(crate) mod tests {
             read_hello(server, Instant::now() + Duration::from_millis(30)).await,
             Err(HelloError::Invalid)
         ));
+    }
+
+    #[tokio::test]
+    async fn reader_refuses_hello_inspection_that_finishes_at_deadline() {
+        let bytes = synthetic(&sni(b"origin.example.test"));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let before = deadline - Duration::from_millis(1);
+        for finished_at in [before, deadline, deadline + Duration::from_millis(1)] {
+            let mut times = [before, before, finished_at].into_iter();
+            let result =
+                read_hello_with_clock(bytes.as_slice(), deadline, || times.next().unwrap()).await;
+            if finished_at < deadline {
+                let hello = result.unwrap();
+                assert_eq!(hello.name().as_str(), "origin.example.test");
+                assert_eq!(hello.bytes(), bytes);
+            } else {
+                assert!(matches!(result, Err(HelloError::Invalid)), "{result:?}");
+            }
+        }
     }
 
     #[test]

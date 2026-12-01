@@ -1,5 +1,24 @@
 # P4-03 TLS parser candidate — external review pending
 
+## ClientHello deadline follow-up
+
+The preview listener's existing ClientHello deadline also bounds successful
+inspection. The reader samples the monotonic clock after a complete parse and
+rejects the handshake if it finished at or after the deadline, before it can
+produce observed metadata for gateway admission. The regression checks success
+before the deadline, byte preservation, and refusal at and after the deadline
+with an injected clock. The independent parser security review remains open.
+
+Without the post-parse check, the regression received `ObservedHello` at the
+deadline. With the check, all three cases pass. On Debian 13.7 with Rust 1.99.0,
+all 55 gateway tests passed as an unprivileged user, including both manual
+encrypted fixtures. The ownership doctest, formatting, all-features gateway
+Clippy and planning checks also passed. The sandboxed suite reported 28 failures
+in cases that require local sockets or live address inventory, before the
+unprivileged loopback-enabled rerun.
+
+## Review and preview integration
+
 On 2026-11-07 a [focused local security review](../security/PREVIEW_SECURITY_REVIEW.md)
 inspected runtime baseline `885de5000680d389e3a8e260d1e8b25c502bff7d`, its
 resolved parser sources and ingress/origin/relay composition. It found no
