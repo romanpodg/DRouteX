@@ -92,3 +92,10 @@ transaction rollback, session fixation, Origin and CSRF validation, role
 denials, last-owner races, clock rollback and recovery. The unprivileged
 management binary also passed setup, TOTP login and restart revocation over
 verified loopback HTTPS.
+
+On PR #131 head `60c4a86`, the unprivileged Debian workspace passed 441
+all-feature tests and 406 no-default-feature tests. Two manually invoked
+gateway tests stayed ignored in the all-feature run. The listener follow-up
+passed all six API tests, including the worker-cleanup regression.
+
+[CodeScene findings and follow-up](OPEN_DECISIONS.md#p6-01-codescene-findings)

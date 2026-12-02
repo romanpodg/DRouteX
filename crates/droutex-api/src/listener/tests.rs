@@ -1,10 +1,14 @@
 use super::*;
 use axum::routing::post;
 use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
-use std::process::Command;
+use std::{
+    future::pending,
+    process::Command,
+    sync::atomic::{AtomicBool, Ordering},
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    sync::oneshot,
+    sync::{Notify, oneshot},
 };
 use tokio_rustls::TlsConnector;
 
@@ -41,8 +45,7 @@ impl Drop for Fixture {
     }
 }
 
-#[tokio::test]
-async fn privately_bound_http_requires_verified_tls() {
+fn tls_pair() -> (TlsAcceptor, TlsConnector) {
     let dir = Fixture::new();
     dir.openssl(&[
         "req",
@@ -83,7 +86,12 @@ async fn privately_bound_http_requires_verified_tls() {
     .unwrap()
     .with_root_certificates(roots)
     .with_no_client_auth();
-    let connector = TlsConnector::from(Arc::new(client));
+    (tls, TlsConnector::from(Arc::new(client)))
+}
+
+#[tokio::test]
+async fn privately_bound_http_requires_verified_tls() {
+    let (tls, connector) = tls_pair();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = Router::new().route("/management-test", post(|| async { "verified" }));
@@ -123,4 +131,75 @@ async fn privately_bound_http_requires_verified_tls() {
 
     stop.send(()).unwrap();
     running.await.unwrap().unwrap();
+}
+
+struct ReleasedOnDrop(Arc<AtomicBool>);
+
+impl Drop for ReleasedOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+async fn failed_worker() -> &'static str {
+    panic!("controlled worker failure");
+}
+
+#[tokio::test]
+async fn listener_joins_other_workers_before_returning_a_worker_error() {
+    let (tls, connector) = tls_pair();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let entered = Arc::new(Notify::new());
+    let released = Arc::new(AtomicBool::new(false));
+    let hold = {
+        let entered = entered.clone();
+        let released = released.clone();
+        move || async move {
+            let _guard = ReleasedOnDrop(released);
+            entered.notify_one();
+            pending::<&'static str>().await
+        }
+    };
+    let app = Router::new()
+        .route("/hold", post(hold))
+        .route("/fail", post(failed_worker));
+    let server = tokio::spawn(async move {
+        let result = run(listener, tls, app, pending()).await;
+        (result, released.load(Ordering::SeqCst))
+    });
+
+    let mut holding = connector
+        .connect(
+            ServerName::try_from("localhost").unwrap(),
+            TcpStream::connect(address).await.unwrap(),
+        )
+        .await
+        .unwrap();
+    holding
+        .write_all(b"POST /hold HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+        .await
+        .unwrap();
+    timeout(Duration::from_secs(5), entered.notified())
+        .await
+        .unwrap();
+
+    let mut failing = connector
+        .connect(
+            ServerName::try_from("localhost").unwrap(),
+            TcpStream::connect(address).await.unwrap(),
+        )
+        .await
+        .unwrap();
+    failing
+        .write_all(b"POST /fail HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
+        .await
+        .unwrap();
+
+    let (result, released) = timeout(Duration::from_secs(5), server)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result, Err(ManagementError::ListenerUnavailable));
+    assert!(released);
 }

@@ -688,7 +688,7 @@ Status: **planned**. Delivery: **POST_MVP_PROTOCOLS** (CR-0001). Complexity: **L
 
 ### P6-01: Bootstrap authentication and administrator roles
 
-Status: **in_progress**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§18,19,21,25.
+Status: **in_review**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§18,19,21,25.
 
 | Field | Deliverable / evidence |
 |---|---|

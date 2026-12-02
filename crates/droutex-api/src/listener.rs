@@ -186,31 +186,40 @@ async fn run(
     app: Router,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), ManagementError> {
-    tokio::pin!(shutdown);
     let mut connections = JoinSet::new();
+    let result = accept_connections(&listener, &tls, &app, &mut connections, shutdown).await;
+    drop(listener);
+    connections.shutdown().await;
+    result
+}
+
+async fn accept_connections(
+    listener: &TcpListener,
+    tls: &TlsAcceptor,
+    app: &Router,
+    connections: &mut JoinSet<()>,
+    shutdown: impl Future<Output = ()>,
+) -> Result<(), ManagementError> {
+    tokio::pin!(shutdown);
     loop {
         tokio::select! {
             biased;
-            () = &mut shutdown => break,
-            completed = connections.join_next(), if !connections.is_empty() => {
-                if completed.is_some_and(|result| result.is_err()) {
-                    return Err(ManagementError::ListenerUnavailable);
-                }
+            () = &mut shutdown => return Ok(()),
+            Some(completed) = connections.join_next(), if !connections.is_empty() => {
+                completed.map_err(|_| ManagementError::ListenerUnavailable)?;
             }
             accepted = listener.accept(), if connections.len() < 32 => {
                 let (stream, peer) = accepted.map_err(|_| ManagementError::ListenerUnavailable)?;
-                if peer.ip().is_loopback() {
-                    connections.spawn(serve_connection(stream, tls.clone(), app.clone()));
-                }
+                connections.spawn(serve_connection(stream, peer, tls.clone(), app.clone()));
             }
         }
     }
-    drop(listener);
-    connections.shutdown().await;
-    Ok(())
 }
 
-async fn serve_connection(stream: TcpStream, tls: TlsAcceptor, app: Router) {
+async fn serve_connection(stream: TcpStream, peer: SocketAddr, tls: TlsAcceptor, app: Router) {
+    if !peer.ip().is_loopback() {
+        return;
+    }
     let Ok(Ok(stream)) = timeout(Duration::from_secs(4), tls.accept(stream)).await else {
         return;
     };

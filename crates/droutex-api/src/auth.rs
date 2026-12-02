@@ -278,21 +278,23 @@ impl Auth {
     }
 
     fn attempt(&self, login: &str) -> Result<(), Failure> {
-        if login.is_empty()
-            || login.len() > 64
-            || !login.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || matches!(byte, b'.' | b'_' | b'-')
-            })
-        {
-            return Err(Failure::Invalid);
-        }
+        validate_login(login)?;
         self.attempts
             .lock()
             .map_err(|_| Failure::Unavailable)?
             .count(login)
     }
+}
+
+fn validate_login(login: &str) -> Result<(), Failure> {
+    let valid_length = (1..=64).contains(&login.len());
+    let valid_bytes = login
+        .bytes()
+        .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'-'));
+    if !valid_length || !valid_bytes {
+        return Err(Failure::Invalid);
+    }
+    Ok(())
 }
 
 struct Attempts {

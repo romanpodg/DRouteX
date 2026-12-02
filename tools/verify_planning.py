@@ -262,6 +262,15 @@ def validate_override(plan, by_id):
     assert override.get('status') == 'accepted' and override.get('source') and override.get('contract') == 'docs/planning/P3_04_OVERRIDE_REVIEW.md', 'Missing P3-04 decision'
 
 
+def validate_management_authentication(plan, by_id):
+    management = plan.get('management_auth_decision', {})
+    assert management.get('status') == 'accepted' and management.get('source'), 'Missing P6-01 decision'
+    assert management.get('contract') == 'docs/planning/P6_01_AUTH_CONTRACT.md', 'Missing P6-01 contract'
+    task = by_id['P6-01']
+    assert task['status'] in {'in_progress', 'in_review', 'completed'}, 'P6-01 has not started'
+    assert all(by_id[prerequisite]['status'] == 'completed' for prerequisite in task['prerequisites']), 'P6-01 prerequisite incomplete'
+
+
 def validate_review_boundary(plan):
     assert plan['foundation_review']['status'] == 'accepted', 'Missing owner acceptance'
     assert plan['foundation_review']['source'], 'Missing owner decision evidence'
@@ -330,10 +339,7 @@ def validate_review_boundary(plan):
     assert signature['status'] == 'accepted' and signature['source'], 'Missing owner signature qualification decision'
     assert plan['secret_storage_decision']['status'] == 'accepted' and plan['secret_storage_decision']['source'], 'Missing owner secret storage decision'
     assert plan['draft_revision_decision']['status'] == 'accepted' and plan['draft_revision_decision']['source'], 'Missing owner draft revision decision'
-    management = plan.get('management_auth_decision', {})
-    assert management.get('status') == 'accepted' and management.get('source') and management.get('contract') == 'docs/planning/P6_01_AUTH_CONTRACT.md', 'Missing P6-01 decision'
-    assert by_id['P6-01']['status'] in {'in_progress', 'in_review', 'completed'}, 'P6-01 has not started'
-    assert all(by_id[task]['status'] == 'completed' for task in by_id['P6-01']['prerequisites']), 'P6-01 prerequisite incomplete'
+    validate_management_authentication(plan, by_id)
     assert all(task['status'] == 'planned' for task in plan['tasks'] if task['id'] not in {'P0-01', 'P0-02', 'P0-03', 'P0-04', 'P0-05', 'P1-01', 'P1-02', 'P1-03', 'P1-04', 'P1-05', 'P1-06', 'P1-07', 'P2-01', 'P2-02', 'P2-03', 'P2-04', 'P2-07', 'P2-05', 'P2-06', 'P4-01', 'P3-01', 'P3-02', 'P3-03', 'P3-04', 'P3-05', 'P3-06', 'P4-02', 'P4-03', 'P4-04', 'P6-01'}), 'Work exceeds authorized scope'
     assert plan['network_lab_decision']['source'], 'Missing lab authorization'
     assert by_id['P0-03']['status'] == 'completed', 'Native Debian 13 fixture gate is not complete'

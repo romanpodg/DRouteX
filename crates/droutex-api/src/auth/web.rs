@@ -276,6 +276,7 @@ async fn invite(
     let NewInvite { login, role } = body(json)?;
     let proof = proof(&web.auth, &headers)?;
     let role = parse_role(&role)?;
+    super::validate_login(&login)?;
     let (invitation, digest) = crypto::new_token()?;
     web.auth
         .repository
