@@ -271,3 +271,20 @@ after a published route is removed. Reuse this evidence for the preview.
 Use the existing host and confirm authorization before starting or restarting a
 listener. The earlier namespace run and public-origin approval do not establish
 external ingress or approval to deploy to production.
+
+## Windows DNS fixture follow-up
+
+On PR #131 head `0b4e062`, the Windows workspace initially failed when two
+forwarding tests could not reserve paired UDP/TCP loopback sockets. Both
+reported socket error `10013`. The retry passed those cases and failed a
+different cache cancellation assertion. The original assertion reported
+neither the receive result nor the socket error, so the cause of the second
+failure remains unverified.
+[First Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46924807264/job/143616415112)
+[Windows retry](https://github.com/romanpodg/DRouteX/actions/runs/46924807264/job/143624251817)
+
+The paired fixture now tries both protocol orders within its original
+64-candidate and five-second limits. The cancellation fixture reports
+unexpected receives or errors and ignores only Winsock's UDP reset
+notification while it continues watching through the same deadline. A
+received datagram still fails the test. These changes apply to test fixtures.

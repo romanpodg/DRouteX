@@ -472,17 +472,29 @@ async fn simultaneous_identical_misses_own_separate_attempts_and_cancellation() 
             .await
             .unwrap();
     }
+    tokio::join!(
+        assert_no_late_datagram(&first),
+        assert_no_late_datagram(&second)
+    );
+}
+
+async fn assert_no_late_datagram(client: &UdpSocket) {
+    let deadline = Instant::now() + Duration::from_millis(100);
     let mut late = [0; 1232];
-    assert!(
-        timeout(Duration::from_millis(100), first.recv_from(&mut late))
-            .await
-            .is_err()
-    );
-    assert!(
-        timeout(Duration::from_millis(100), second.recv_from(&mut late))
-            .await
-            .is_err()
-    );
+    loop {
+        match tokio::time::timeout_at(deadline, client.recv_from(&mut late)).await {
+            Err(_) => return,
+            Ok(Err(error)) if cfg!(windows) && error.raw_os_error() == Some(10054) => {
+                // Winsock can report an ICMP port-unreachable notification on UDP.
+                // Keep watching for an actual datagram through the original deadline.
+                if Instant::now() >= deadline {
+                    return;
+                }
+                tokio::task::yield_now().await;
+            }
+            Ok(result) => panic!("unexpected UDP receive after shutdown: {result:?}"),
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
