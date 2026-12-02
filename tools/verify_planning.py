@@ -330,14 +330,18 @@ def validate_review_boundary(plan):
     assert signature['status'] == 'accepted' and signature['source'], 'Missing owner signature qualification decision'
     assert plan['secret_storage_decision']['status'] == 'accepted' and plan['secret_storage_decision']['source'], 'Missing owner secret storage decision'
     assert plan['draft_revision_decision']['status'] == 'accepted' and plan['draft_revision_decision']['source'], 'Missing owner draft revision decision'
-    assert all(task['status'] == 'planned' for task in plan['tasks'] if task['id'] not in {'P0-01', 'P0-02', 'P0-03', 'P0-04', 'P0-05', 'P1-01', 'P1-02', 'P1-03', 'P1-04', 'P1-05', 'P1-06', 'P1-07', 'P2-01', 'P2-02', 'P2-03', 'P2-04', 'P2-07', 'P2-05', 'P2-06', 'P4-01', 'P3-01', 'P3-02', 'P3-03', 'P3-04', 'P3-05', 'P3-06', 'P4-02', 'P4-03', 'P4-04'}), 'Work exceeds authorized scope'
+    management = plan.get('management_auth_decision', {})
+    assert management.get('status') == 'accepted' and management.get('source') and management.get('contract') == 'docs/planning/P6_01_AUTH_CONTRACT.md', 'Missing P6-01 decision'
+    assert by_id['P6-01']['status'] in {'in_progress', 'in_review', 'completed'}, 'P6-01 has not started'
+    assert all(by_id[task]['status'] == 'completed' for task in by_id['P6-01']['prerequisites']), 'P6-01 prerequisite incomplete'
+    assert all(task['status'] == 'planned' for task in plan['tasks'] if task['id'] not in {'P0-01', 'P0-02', 'P0-03', 'P0-04', 'P0-05', 'P1-01', 'P1-02', 'P1-03', 'P1-04', 'P1-05', 'P1-06', 'P1-07', 'P2-01', 'P2-02', 'P2-03', 'P2-04', 'P2-07', 'P2-05', 'P2-06', 'P4-01', 'P3-01', 'P3-02', 'P3-03', 'P3-04', 'P3-05', 'P3-06', 'P4-02', 'P4-03', 'P4-04', 'P6-01'}), 'Work exceeds authorized scope'
     assert plan['network_lab_decision']['source'], 'Missing lab authorization'
     assert by_id['P0-03']['status'] == 'completed', 'Native Debian 13 fixture gate is not complete'
     native = plan['network_lab_decision'].get('native_acceptance', {})
     assert native.get('status') == 'passed' and native.get('source') and native.get('report_sha256'), 'Missing native Debian 13 evidence or authorization'
     assert (ROOT/'Cargo.toml').is_file() and (ROOT/'Cargo.lock').is_file(), 'Missing workspace'
-    assert {p.name for p in (ROOT/'crates').iterdir()} == {'droutex-common', 'droutex-config', 'droutex-policy', 'droutex-storage', 'droutex-security', 'droutex-core', 'droutex-dns', 'droutex-gateway'}, 'Unexpected crate inventory'
-    assert not (ROOT/'apps').exists(), 'Daemons/frontend remain outside the P3-03 library gate'
+    assert {p.name for p in (ROOT/'crates').iterdir()} == {'droutex-common', 'droutex-config', 'droutex-policy', 'droutex-storage', 'droutex-security', 'droutex-core', 'droutex-dns', 'droutex-gateway', 'droutex-api'}, 'Unexpected crate inventory'
+    assert not (ROOT/'apps').exists(), 'The separate apps directory is outside current scope'
     agents = (ROOT/'AGENTS.md').read_text(encoding='utf-8')
     assert 'mcp__node_repl__js' in agents and 'sky.list_apps()' in agents and 'browser-only' in agents
 
@@ -353,7 +357,7 @@ def main():
     adrs = validate_adrs()
     validate_review_boundary(plan)
     negatives = self_test(plan['tasks']) if '--self-test' in sys.argv else 0
-    result = {'status':'passed','scope_amendment':'CR-0001','accepted_design':'CR-0002','execution_boundary':'P3-06','tasks':len(ids),'deliveries':counts,'mvp_release_dependency_closure':len(release),'requirements':len(trace['requirements']),'source_headings':len(headings),'local_links_checked':link_count,'adrs':len(adrs),'accepted_adrs':2,'negative_validator_cases':negatives,'source_specs_unchanged':True,'workspace_crates':8,'runtime_implementation_absent':False}
+    result = {'status':'passed','scope_amendment':'CR-0001','accepted_design':'CR-0002','execution_boundary':'P3-06','tasks':len(ids),'deliveries':counts,'mvp_release_dependency_closure':len(release),'requirements':len(trace['requirements']),'source_headings':len(headings),'local_links_checked':link_count,'adrs':len(adrs),'accepted_adrs':2,'negative_validator_cases':negatives,'source_specs_unchanged':True,'workspace_crates':len(list((ROOT/'crates').iterdir())),'runtime_implementation_absent':False}
     result['active_execution_decision'] = plan['execution_authorization']['decision']
     (ROOT/'docs/environment').mkdir(parents=True, exist_ok=True)
     (ROOT/'docs/environment/planning-verification.json').write_text(json.dumps(result,indent=2),encoding='utf-8')

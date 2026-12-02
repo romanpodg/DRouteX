@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "P3-06, P4-02 and P4-03 remain in progress after the experimental SmartDNS/TLS merge",
+  "status": "P6-01 authentication and production acceptance of the SmartDNS gateway are in progress",
   "date": "2026-11-02",
   "phases": {
     "P0": "Foundation",
@@ -1364,7 +1364,7 @@
       "security": "Private TLS admin endpoint, strong password hashing and rate limits",
       "quality": "Q-RUST for Rust; Q-WEB for frontend; Q-LINUX for OS/network behavior; Q-DOC for docs. External Codecov/CodeScene only after activation; report unavailable evidence.",
       "complexity": "M",
-      "status": "planned",
+      "status": "in_progress",
       "definition_of_done": "Task acceptance and negative tests pass; applicable quality bundle passes; security/architecture review recorded; docs and traceability updated; no secrets or unintended changes; unverified required integration keeps task open.",
       "delivery": "MVP",
       "scope_change": "CR-0001"
@@ -2632,6 +2632,12 @@
     }
   ],
   "scope_amendment": "CR-0001",
+  "management_auth_decision": {
+    "status": "accepted",
+    "date": "2026-12-02",
+    "source": "Owner accepted D01 and conditional authentication and private HTTPS dependency adoption in this chat.",
+    "contract": "docs/planning/P6_01_AUTH_CONTRACT.md"
+  },
   "execution_authorization": {
     "date": "2026-11-03",
     "source": "Owner requested P3-06 and accepted the proposed SmartDNS binding profile with current-generation-only checks in this chat; owner authorized P4-02 through P4-04 while P3-06 remains open; owner authorized isolated tls-parser 0.12.2 qualification",

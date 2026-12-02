@@ -1,0 +1,32 @@
+[package]
+name = "droutex-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "password-hash", "zeroize"] }
+aws-lc-rs.workspace = true
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "=0.22.1"
+droutex-common.workspace = true
+droutex-security.workspace = true
+droutex-storage = { path = "../droutex-storage", version = "=0.1.0" }
+hyper = { version = "=1.13.0", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "=0.1.21", default-features = false, features = ["service", "tokio"] }
+rustls = "=0.23.46"
+rustls-webpki = { version = "=0.103.16", default-features = false }
+serde.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "signal"] }
+tokio-rustls = "=0.26.6"
+totp-rs = { version = "=6.0.0", default-features = false, features = ["otpauth", "zeroize"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tower = { version = "=0.5.3", default-features = false, features = ["util"] }
+
+[lints]
+workspace = true

@@ -13,12 +13,12 @@
   "mvp_release_dependency_closure": 61,
   "requirements": 188,
   "source_headings": 149,
-  "local_links_checked": 489,
+  "local_links_checked": 495,
   "adrs": 17,
   "accepted_adrs": 2,
   "negative_validator_cases": 9,
   "source_specs_unchanged": true,
-  "workspace_crates": 8,
+  "workspace_crates": 9,
   "runtime_implementation_absent": false,
   "active_execution_decision": "smartdns_binding_decision"
 }

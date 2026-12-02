@@ -21,6 +21,9 @@ pub enum StorageErrorCode {
     RuntimeUnavailable,
     Closed,
     Unavailable,
+    ManagementDenied,
+    ManagementSetupClosed,
+    ManagementLastOwner,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

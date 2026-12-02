@@ -57,7 +57,7 @@ IPv6/QUIC/application enforcement.
 
 | ID | Decision / current default | Needed before | Owner / validation |
 |---|---|---|---|
-| D01 | Confirmed owner bootstrap/later admins; define exact role/MFA/recovery/last-owner permission table | P6-01 | Product/security owner; role tests |
+| D01 | Owner approved one-time private HTTPS installer claim, owner/admin/operator roles, Argon2id and mandatory TOTP, password plus offline single-use code for factor recovery, and last-active-owner protection on 2026-12-02. Dependency adoption remains conditional on qualification. | P6-01 | [Accepted auth contract](P6_01_AUTH_CONTRACT.md) and role tests |
 | D02 | Confirmed Linux VPS initial product; Windows development host | P0-01 details | Operator |
 | D03 | Accepted Debian 13 x86_64 first target; no operator target supplied; pin actual image/kernel in lab; VPN kernel matrix deferred | P0-01 assumptions / P0-03 evidence | Operator; real VM/VPS |
 | D04 | Private admin and separate ports confirmed; allocate DNS/gateway/proxy bindings | P4-01/P11-01 | Operator; occupied-port tests |
@@ -131,6 +131,11 @@ on2026-10-28 after this qualification. Finish current PR114 documentation gates
 before dependent implementation and its own application acceptance checks.
 
 ## P3-06 preview review dispositions
+
+On 2026-12-02 the owner waived the separate independent P4-03 parser audit for
+this project. The parser qualification, production integration evidence and
+current-head Codex Code Review plus required checks still apply. The local
+security review remains local evidence.
 
 On 2026-11-27 the owner removed separate independent human review from the
 merge criteria for experimental [PR #127](https://github.com/romanpodg/DRouteX/pull/127).

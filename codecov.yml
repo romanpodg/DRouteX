@@ -38,4 +38,5 @@ flags:
       - crates/droutex-core/src/
       - crates/droutex-dns/src/
       - crates/droutex-gateway/src/
+      - crates/droutex-api/src/
     carryforward: false

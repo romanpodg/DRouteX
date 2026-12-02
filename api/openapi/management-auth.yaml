@@ -1,0 +1,334 @@
+openapi: 3.1.0
+info:
+  title: DRouteX private management authentication
+  version: 0.1.0
+paths:
+  /api/v1/auth/setup/start:
+    post:
+      operationId: startOwnerSetup
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupClaim'
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ceremony'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/invitation/start:
+    post:
+      operationId: startInvitedEnrollment
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationClaim'
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ceremony'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/recovery/start:
+    post:
+      operationId: startFactorRecovery
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryClaim'
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ceremony'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/enrollment/finish:
+    post:
+      operationId: finishEnrollment
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Confirmation'
+      responses:
+        '204':
+          description: Completed
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/login:
+    post:
+      operationId: logIn
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '204':
+          description: Completed
+          headers:
+            Set-Cookie:
+              description: Separate host-only session and CSRF cookies
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/session:
+    post:
+      operationId: currentSession
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/logout:
+    post:
+      operationId: logOut
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      responses:
+        '204':
+          description: Completed
+          headers:
+            Set-Cookie:
+              description: Separate host-only session and CSRF cookies
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/access/invite:
+    post:
+      operationId: inviteAccount
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewInvitation'
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /api/v1/auth/access/change:
+    post:
+      operationId: changeAccountAccess
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessChange'
+      responses:
+        '204':
+          description: Completed
+        default:
+          $ref: '#/components/responses/AuthError'
+components:
+  parameters:
+    Origin:
+      in: header
+      name: Origin
+      required: true
+      schema:
+        type: string
+      description: Exact configured HTTPS origin
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-droutex-session
+    CsrfHeader:
+      type: apiKey
+      in: header
+      name: X-DRouteX-CSRF
+  responses:
+    AuthError:
+      description: Invalid request, denied access, transaction conflict, throttled attempt or unavailable service
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    LoginName:
+      type: string
+      pattern: '^[a-z0-9._-]{1,64}$'
+    Token:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+    Password:
+      type: string
+      format: password
+      description: At least 15 characters and at most 256 UTF-8 bytes
+    Otp:
+      type: string
+      pattern: '^[0-9]{6}$'
+    Role:
+      type: string
+      enum: [owner, admin, operator]
+    SetupClaim:
+      type: object
+      additionalProperties: false
+      required: [login, claim]
+      properties:
+        login:
+          $ref: '#/components/schemas/LoginName'
+        claim:
+          $ref: '#/components/schemas/Token'
+    InvitationClaim:
+      type: object
+      additionalProperties: false
+      required: [login, invitation]
+      properties:
+        login:
+          $ref: '#/components/schemas/LoginName'
+        invitation:
+          $ref: '#/components/schemas/Token'
+    RecoveryClaim:
+      type: object
+      additionalProperties: false
+      required: [login, password, recovery_code]
+      properties:
+        login:
+          $ref: '#/components/schemas/LoginName'
+        password:
+          $ref: '#/components/schemas/Password'
+        recovery_code:
+          $ref: '#/components/schemas/Token'
+    Confirmation:
+      type: object
+      additionalProperties: false
+      required: [enrollment_token, otp]
+      properties:
+        enrollment_token:
+          $ref: '#/components/schemas/Token'
+        otp:
+          $ref: '#/components/schemas/Otp'
+        password:
+          oneOf:
+            - $ref: '#/components/schemas/Password'
+            - type: 'null'
+    Login:
+      type: object
+      additionalProperties: false
+      required: [login, password, otp]
+      properties:
+        login:
+          $ref: '#/components/schemas/LoginName'
+        password:
+          $ref: '#/components/schemas/Password'
+        otp:
+          $ref: '#/components/schemas/Otp'
+    NewInvitation:
+      type: object
+      additionalProperties: false
+      required: [login, role]
+      properties:
+        login:
+          $ref: '#/components/schemas/LoginName'
+        role:
+          $ref: '#/components/schemas/Role'
+    Invitation:
+      type: object
+      additionalProperties: false
+      required: [invitation]
+      properties:
+        invitation:
+          $ref: '#/components/schemas/Token'
+    AccessChange:
+      type: object
+      additionalProperties: false
+      required: [user_id, role, enabled]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/Role'
+        enabled:
+          type: boolean
+    Session:
+      type: object
+      additionalProperties: false
+      required: [user_id, role]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/Role'
+    Ceremony:
+      type: object
+      additionalProperties: false
+      required: [enrollment_token, otpauth_uri, recovery_codes]
+      properties:
+        enrollment_token:
+          $ref: '#/components/schemas/Token'
+        otpauth_uri:
+          type: string
+        recovery_codes:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/Token'
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string

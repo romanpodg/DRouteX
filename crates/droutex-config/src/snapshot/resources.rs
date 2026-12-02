@@ -99,6 +99,9 @@ impl ResourcePin {
     /// Secret bytes must be a bounded encrypted envelope with the matching context.
     pub fn from_bytes(resource: SnapshotResource, bytes: &[u8]) -> Result<Self, SnapshotError> {
         if let SnapshotResource::Secret { reference, purpose } = resource {
+            if purpose == SecretPurpose::AdministratorTotp {
+                return Err(SnapshotError(Code::Resource));
+            }
             if bytes.len() > droutex_security::MAX_ENVELOPE_BYTES {
                 return Err(SnapshotError(Code::Size));
             }

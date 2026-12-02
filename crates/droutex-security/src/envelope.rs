@@ -11,6 +11,8 @@ pub(crate) const AAD_DOMAIN: &[u8] = b"DRouteX secret record\0";
 pub enum SecretPurpose {
     ResolverVerifier = 1,
     ProxyOutboundCredential = 2,
+    /// Management MFA material. Never eligible for a Data Plane snapshot.
+    AdministratorTotp = 3,
 }
 
 impl TryFrom<u8> for SecretPurpose {
@@ -19,6 +21,7 @@ impl TryFrom<u8> for SecretPurpose {
         match value {
             1 => Ok(Self::ResolverVerifier),
             2 => Ok(Self::ProxyOutboundCredential),
+            3 => Ok(Self::AdministratorTotp),
             _ => Err(SecretError(SecretErrorCode::InvalidEnvelope)),
         }
     }
