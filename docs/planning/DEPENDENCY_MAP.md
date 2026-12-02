@@ -1,6 +1,6 @@
 # Dependency map
 
-Status: P3-06, P4-02 and P4-03 remain in progress after the experimental SmartDNS/TLS merge. Edges are planned prerequisites, not implemented crate dependencies.
+Status: P6-01 authentication and production acceptance of the SmartDNS gateway are in progress. Edges are planned prerequisites, not implemented crate dependencies.
 
 ## Current release chain
 

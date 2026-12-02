@@ -2,6 +2,21 @@
 
 ## Current execution card
 
+- On 2026-12-02 the owner accepted [D01](P6_01_AUTH_CONTRACT.md) and authorized
+  qualification and conditional adoption of the pinned authentication and private
+  HTTPS dependencies. P6-01 is in progress.
+- PR #129 merged at `38aa0a1`. Its final head `1ae667e` passed the applicable
+  checks and Codex Code Review, and the owner accepted all three commits.
+  The merge-commit Windows socket test passed on retry. Its first failure
+  remains recorded in the PR.
+  [PR #129](https://github.com/romanpodg/DRouteX/pull/129)
+- On 2026-12-02 the owner waived the separate independent parser audit for
+  P4-03. Current-head Codex Code Review and required checks remain the merge
+  gate. Production parser and gateway acceptance remain open. The existing
+  Debian test server is available subject to receiving its authorized listener,
+  client vantage point and origin observation details.
+  [Open acceptance evidence](P3_06_NEGATIVE_PATH_REVIEW.md#remaining-external-verification)
+
 - The P4-03 follow-up enforces the existing ClientHello deadline through a
   successful parse and verifies the boundary with an injected clock. The
   independent parser review and external gateway ingress acceptance remain open.

@@ -1,5 +1,11 @@
 # P4-02 origin safety: work in progress
 
+The Debian preview verified direct HTTPS to the approved public origin with
+certificate and hostname validation after checked numeric dialing. Production
+acceptance still needs evidence from the intended gateway deployment, including
+the trusted resolver, declared NAT/self addresses and the connected origin peer.
+[Remaining external verification](P3_06_NEGATIVE_PATH_REVIEW.md#remaining-external-verification)
+
 The owner authorized autonomous project development decisions, including P4-02
 through P4-04 while P3-06 remains open. This work is not deployment or final
 acceptance.

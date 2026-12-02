@@ -24,7 +24,7 @@ All integers are unsigned, big-endian. Exact bytes, no trailing extensions:
 | Suite1 (AWS-LC AES-256-GCM-SIV) | 1 |
 | Public key identifier (nonzero opaque bytes) | 16 |
 | SecretRefId (validated UUIDv4) | 16 |
-| Purpose1 resolver verifier,2 proxy outbound credential | 1 |
+| Purpose 1 resolver verifier, 2 proxy outbound credential, 3 administrator TOTP | 1 |
 | Fresh OS-random nonce | 12 |
 | Plaintext/ciphertext length,1..65536 | 4 |
 | Ciphertext | length |
@@ -38,6 +38,8 @@ AEAD does not prove freshness, prevent DB rollback or verify resolver tokens;
 [P1-05](../planning/P1_05_SNAPSHOT_REVIEW.md) supplies separate snapshot authentication;
 P3-07 resolver-token verification remains a later gate. Snapshot authentication
 uses a separate purpose/key design; encryption keys are not signing keys.
+Administrator TOTP records are for private management. Snapshot resource
+construction refuses that purpose.
 
 Logical secret changes create a new SecretRefId. Rotation re-encrypts a record
 under the active key with a new nonce, preserving its reference/purpose. SQLite

@@ -1,4 +1,8 @@
-# P4-03 TLS parser candidate — external review pending
+# P4-03 TLS parser candidate
+
+On 2026-12-02 the owner waived the separate independent parser audit. The
+earlier entries preserve their historical scope. Production parser and gateway
+acceptance, applicable checks and current-head Codex Code Review still apply.
 
 ## ClientHello deadline follow-up
 

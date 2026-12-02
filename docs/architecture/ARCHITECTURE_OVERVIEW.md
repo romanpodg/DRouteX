@@ -96,8 +96,9 @@ per-node outcomes and possible divergence instead of promising global atomicity.
 
 ## Identity, secrets and permissions
 
-One-time owner bootstrap closes registration. Owner/admin/operator/read-only permissions
-remain proposed in D01/P6-01 with last-owner/recovery protection.
+One-time owner bootstrap closes registration. D01 defines owner, admin and
+operator permissions, last-owner protection and factor recovery for private
+management. [P6-01 authentication contract](../planning/P6_01_AUTH_CONTRACT.md)
 The user accepted shared network access for legacy DNS and transparent TCP. Personal
 secure DNS capabilities can independently select different Endpoint Profiles behind
 one NAT, but do not authenticate unrelated TCP sessions. Internet MAC, client label

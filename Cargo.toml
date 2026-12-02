@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/droutex-common", "crates/droutex-config", "crates/droutex-policy", "crates/droutex-storage", "crates/droutex-security", "crates/droutex-core", "crates/droutex-dns", "crates/droutex-gateway"]
+members = ["crates/droutex-common", "crates/droutex-config", "crates/droutex-policy", "crates/droutex-storage", "crates/droutex-security", "crates/droutex-core", "crates/droutex-dns", "crates/droutex-gateway", "crates/droutex-api"]
 exclude = ["vendor/sqlx-sqlite"]
 resolver = "3"
 
@@ -36,3 +36,7 @@ idna = { version = "=1.1.0", default-features = false, features = ["std", "compi
 [workspace.lints.rust]
 unsafe_code = "forbid"
 warnings = "deny"
+
+# Keep the production password profile within the request deadline in dev and tests.
+[profile.dev.package.argon2]
+opt-level = 2
