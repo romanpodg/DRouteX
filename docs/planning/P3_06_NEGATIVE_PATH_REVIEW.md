@@ -255,3 +255,36 @@ This does not complete native service deployment, public ingress, protected
 proxy egress, all network-failure races, privilege/package acceptance or the
 independent external parser security audit. P3-06/P4-03 remain open; no release,
 public exposure or bypass of checks is implied by this evidence.
+
+## Remaining external verification
+
+The 2026-11-27 Debian preview already verifies A and AAAA on loopback, real
+direct HTTPS with origin certificate and hostname validation, and refusal
+after a published route is removed. Reuse this evidence for the preview.
+
+| Task | Remaining evidence | Input needed |
+|---|---|---|
+| [P3-06](https://github.com/romanpodg/DRouteX/issues/41) | A client outside the server reaches the authorized gateway using the advertised address. Verify its TLS result, source-based refusal and withdrawal while the old gateway address is still cached. | Existing Debian listener or isolated instance, approved hostname and port, external address families, test window and a distinct authorized client source. |
+| [P4-02](https://github.com/romanpodg/DRouteX/issues/44) | The deployable gateway uses the trusted origin resolver and checks each candidate. Compare the selected numeric address with the connected peer on an approved route, and reuse controlled fixtures for address classification, CNAMEs and retries. | Approved origin and resolver, declared NAT/self aliases and access to connection evidence on the chosen service. |
+| [P4-03](https://github.com/romanpodg/DRouteX/issues/45) | Record qualification and runtime acceptance for the deployed parser profile. The owner waived the separate independent audit on 2026-12-02. | Approved test instance and actual parser profile. Current-head Codex Code Review remains required for changes. |
+
+Use the existing host and confirm authorization before starting or restarting a
+listener. The earlier namespace run and public-origin approval do not establish
+external ingress or approval to deploy to production.
+
+## Windows DNS fixture follow-up
+
+On PR #131 head `0b4e062`, the Windows workspace initially failed when two
+forwarding tests could not reserve paired UDP/TCP loopback sockets. Both
+reported socket error `10013`. The retry passed those cases and failed a
+different cache cancellation assertion. The original assertion reported
+neither the receive result nor the socket error, so the cause of the second
+failure remains unverified.
+[First Windows job](https://github.com/romanpodg/DRouteX/actions/runs/46924807264/job/143616415112)
+[Windows retry](https://github.com/romanpodg/DRouteX/actions/runs/46924807264/job/143624251817)
+
+The paired fixture now tries both protocol orders within its original
+64-candidate and five-second limits. The cancellation fixture reports
+unexpected receives or errors and ignores only Winsock's UDP reset
+notification while it continues watching through the same deadline. A
+received datagram still fails the test. These changes apply to test fixtures.

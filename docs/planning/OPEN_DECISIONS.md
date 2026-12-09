@@ -57,7 +57,7 @@ IPv6/QUIC/application enforcement.
 
 | ID | Decision / current default | Needed before | Owner / validation |
 |---|---|---|---|
-| D01 | Confirmed owner bootstrap/later admins; define exact role/MFA/recovery/last-owner permission table | P6-01 | Product/security owner; role tests |
+| D01 | Owner approved one-time private HTTPS installer claim, owner/admin/operator roles, Argon2id and mandatory TOTP, password plus offline single-use code for factor recovery, and last-active-owner protection on 2026-12-02. Dependency adoption remains conditional on qualification. | P6-01 | [Accepted auth contract](P6_01_AUTH_CONTRACT.md) and role tests |
 | D02 | Confirmed Linux VPS initial product; Windows development host | P0-01 details | Operator |
 | D03 | Accepted Debian 13 x86_64 first target; no operator target supplied; pin actual image/kernel in lab; VPN kernel matrix deferred | P0-01 assumptions / P0-03 evidence | Operator; real VM/VPS |
 | D04 | Private admin and separate ports confirmed; allocate DNS/gateway/proxy bindings | P4-01/P11-01 | Operator; occupied-port tests |
@@ -114,6 +114,22 @@ IPv6/QUIC/application enforcement.
 | D54 | Owner accepted the complete scoped TTL/negative cache profile: Endpoint/Profile/network-group/generation and upstream/mode/validation isolation; whole-response TTL at most3600s, SOA-backed exact-question negatives at most60s; persistent16MiB/2048 node and2MiB/256 scope limits; bounded FIFO, independent misses and cold generation transitions. No failure caching, stale serving or empty-RDATA repair/profile change. | P3-03 completed through PR117/118/120 and fresh exact-main41292606417; prior failures retained, later tasks planned | Direct owner reply2026-11-01 accepting all choices and requesting implementation plus Project/Roadmap updates; [accepted contract](P3_03_CACHE_CONTRACT.md) and [actual evidence](P3_03_CACHE_REVIEW.md). |
 | D55 | Owner approved qualification of libsqlite3-sys 0.39.1 / SQLite 3.54.1 on Windows and Debian and adoption only after successful checks, addressing RUSTSEC-2026-0459. This supersedes D26's exact native dependency selection. SQLx 0.9.0/Tokio 1.53.3 and the accepted feature/license/storage profile remain unchanged. The existing vendored manifest requires >=0.39.1, <0.40.0; both consuming lockfiles pin 0.39.1. | P1-03 security maintenance within PR127; normal current-head CI/review required | Direct owner reply2026-11-10; [security follow-up](P1_03_SQLITE_SECURITY_UPDATE.md). |
 
+## P6-01 CodeScene findings
+
+CodeScene failed on PR #131 head `60c4a86`. Its critical listener finding
+prompted a lifecycle review. The follow-up joins connection workers after an
+accept or worker failure and adds a loopback TLS regression for that path.
+[CodeScene analysis](https://codescene.io/projects/86145/delta/results/8707907)
+
+The remaining findings on that head concern method size, guard complexity,
+argument count and duplication. The management API uses explicit typed
+requests and storage commands to keep authorization, audit and session inputs
+visible at each boundary. Concurrent setup, session security, role enforcement
+and recovery have passing local tests. The planning validator and test metrics
+fall outside the owner's independent metric scope. Revisit application findings
+during P6-02 API expansion or when a concrete defect changes this assessment.
+The failed check remains recorded on its own commit.
+
 ## P3-02 client-role decision and open qualification
 
 D51/D52 tests-only composed qualification completed normal PR113 merge and
@@ -131,6 +147,11 @@ on2026-10-28 after this qualification. Finish current PR114 documentation gates
 before dependent implementation and its own application acceptance checks.
 
 ## P3-06 preview review dispositions
+
+On 2026-12-02 the owner waived the separate independent P4-03 parser audit for
+this project. The parser qualification, production integration evidence and
+current-head Codex Code Review plus required checks still apply. The local
+security review remains local evidence.
 
 On 2026-11-27 the owner removed separate independent human review from the
 merge criteria for experimental [PR #127](https://github.com/romanpodg/DRouteX/pull/127).

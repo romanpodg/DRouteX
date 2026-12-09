@@ -40,6 +40,13 @@ pub(crate) fn migrations() -> Migrator {
             include_str!("../../../migrations/0004_encrypted_secrets.sql").into_sql_str(),
             false,
         ),
+        Migration::new(
+            5,
+            Cow::Borrowed("management authentication"),
+            MigrationType::Simple,
+            include_str!("../../../migrations/0005_management_auth.sql").into_sql_str(),
+            false,
+        ),
     ])
 }
 

@@ -77,6 +77,8 @@ pub(super) fn filename(resource: SnapshotResource) -> String {
             match purpose {
                 SecretPurpose::ResolverVerifier => "r",
                 SecretPurpose::ProxyOutboundCredential => "p",
+                // ResourcePin refuses this purpose and parse_filename has no matching case.
+                SecretPurpose::AdministratorTotp => "unsupported",
             }
         ),
     }

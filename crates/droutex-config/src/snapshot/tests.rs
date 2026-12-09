@@ -707,6 +707,19 @@ fn resource_substitution_missing_links_wrong_secret_purpose_and_pin_bounds_fail(
         purpose: SecretPurpose::ResolverVerifier,
     };
     assert!(ResourcePin::from_bytes(resource, b"raw secret").is_err());
+    let admin_factor = SnapshotResource::Secret {
+        reference: typed(99),
+        purpose: SecretPurpose::AdministratorTotp,
+    };
+    assert_eq!(
+        ResourcePin::from_bytes(
+            admin_factor,
+            &encrypted(typed(99), SecretPurpose::AdministratorTotp)
+        )
+        .unwrap_err()
+        .code(),
+        SnapshotErrorCode::Resource
+    );
     assert!(
         ResourcePin::from_bytes(
             resource,

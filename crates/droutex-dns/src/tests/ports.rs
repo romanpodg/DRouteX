@@ -49,17 +49,29 @@ where
         io::ErrorKind::AddrNotAvailable,
         "no shared UDP/TCP fixture port",
     );
-    for _ in 0..CANDIDATES {
+    let unassigned = SocketAddr::new(ip, 0);
+    for candidate in 0..CANDIDATES {
         setup_current(deadline)?;
         // TCP and UDP have distinct availability/exclusion sets on Windows.
         // A failed attempt drops any socket before selecting another port.
-        let pair = match udp_bind(SocketAddr::new(ip, 0)).await {
-            Ok(udp) => {
-                let address = udp.local_addr()?;
-                setup_current(deadline)?;
-                tcp_bind(address).await.map(|tcp| (tcp, udp))
+        let pair = if candidate < CANDIDATES / 2 {
+            match udp_bind(unassigned).await {
+                Ok(udp) => {
+                    let address = udp.local_addr()?;
+                    setup_current(deadline)?;
+                    tcp_bind(address).await.map(|tcp| (tcp, udp))
+                }
+                Err(error) => Err(error),
             }
-            Err(error) => Err(error),
+        } else {
+            match tcp_bind(unassigned).await {
+                Ok(tcp) => {
+                    let address = tcp.local_addr()?;
+                    setup_current(deadline)?;
+                    udp_bind(address).await.map(|udp| (tcp, udp))
+                }
+                Err(error) => Err(error),
+            }
         };
         match pair {
             Ok(pair) => {
@@ -171,19 +183,25 @@ async fn unavailable_pair_exhaustion_is_finite_and_preserves_the_last_error() {
     let reserved = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let address = reserved.local_addr().unwrap();
     let mut reserved = Some(reserved);
-    let mut attempts = 0;
+    let mut udp_attempts = 0;
+    let mut tcp_attempts = 0;
     let result = paired_with(
         address.ip(),
         |_| {
-            attempts += 1;
-            std::future::ready(if attempts == CANDIDATES {
+            udp_attempts += 1;
+            std::future::ready(if udp_attempts == CANDIDATES / 2 {
                 Ok(reserved.take().unwrap())
             } else {
                 Err(io::Error::from(io::ErrorKind::AddrInUse))
             })
         },
         |candidate| {
-            assert_eq!(candidate, address);
+            if tcp_attempts == 0 {
+                assert_eq!(candidate, address);
+            } else {
+                assert_eq!(candidate, SocketAddr::new(address.ip(), 0));
+            }
+            tcp_attempts += 1;
             std::future::ready(Err::<TcpListener, _>(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "fixture reservation",
@@ -193,9 +211,37 @@ async fn unavailable_pair_exhaustion_is_finite_and_preserves_the_last_error() {
     )
     .await;
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
-    assert_eq!(attempts, 64);
+    assert_eq!(udp_attempts, CANDIDATES / 2);
+    assert_eq!(tcp_attempts, CANDIDATES / 2 + 1);
     assert!(reserved.is_none());
     drop(UdpSocket::bind(address).await.unwrap());
+}
+
+#[tokio::test]
+async fn tcp_can_choose_a_shared_port_after_udp_candidates_are_unavailable() {
+    let mut unavailable = 0;
+    let (tcp, udp) = paired_with(
+        "127.0.0.1".parse().unwrap(),
+        |address| {
+            let first = address.port() == 0;
+            if first {
+                unavailable += 1;
+            }
+            async move {
+                if first {
+                    Err(io::Error::from(io::ErrorKind::PermissionDenied))
+                } else {
+                    UdpSocket::bind(address).await
+                }
+            }
+        },
+        TcpListener::bind,
+        Instant::now() + SETUP,
+    )
+    .await
+    .unwrap();
+    assert_eq!(unavailable, CANDIDATES / 2);
+    assert_eq!(tcp.local_addr().unwrap(), udp.local_addr().unwrap());
 }
 
 #[tokio::test]

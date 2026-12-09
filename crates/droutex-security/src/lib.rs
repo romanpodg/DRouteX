@@ -64,6 +64,21 @@ impl Error for SecretError {}
 pub struct SecretBytes(Zeroizing<Vec<u8>>);
 
 impl SecretBytes {
+    /// Load bounded secret bytes from a protected Linux file outside storage and backups.
+    /// Move this blocking operation off an async executor thread.
+    pub fn load_file(
+        path: &std::path::Path,
+        database_root: &std::path::Path,
+        backup_root: &std::path::Path,
+    ) -> Result<Self, SecretError> {
+        Self::from_owned_bytes(paths::read_bounded(
+            path,
+            database_root,
+            backup_root,
+            MAX_SECRET_BYTES,
+        )?)
+    }
+
     pub fn from_owned_bytes(bytes: Vec<u8>) -> Result<Self, SecretError> {
         let bytes = Zeroizing::new(bytes);
         if bytes.is_empty() || bytes.len() > MAX_SECRET_BYTES {

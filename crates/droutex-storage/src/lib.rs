@@ -8,6 +8,7 @@
 //! Other platforms compile and qualify SQLx, but `Storage::open` fails closed until
 //! their filesystem permission model is implemented and reviewed.
 
+mod auth;
 mod database;
 mod error;
 mod migrations;
@@ -15,6 +16,11 @@ mod model;
 mod paths;
 mod secrets;
 
+pub use auth::{
+    ManagementActor, ManagementCredential, ManagementEnrollment, ManagementPermission,
+    ManagementRecovery, ManagementRole, ManagementSession, ManagementSessionProof,
+    RECOVERY_CODE_COUNT,
+};
 pub use error::{StorageError, StorageErrorCode};
 pub use model::{CatalogRevision, ConfigurationWrite, CredentialVerifierLink, StoredConfiguration};
 
@@ -38,6 +44,7 @@ pub const RESPONSE_TIMEOUT: Duration = Duration::from_secs(5);
 type Reply<T> = oneshot::Sender<Result<T, StorageError>>;
 
 enum Operation {
+    Auth(auth::Command),
     Save {
         write: Box<ConfigurationWrite>,
         revision: DraftRevision,
@@ -85,6 +92,7 @@ struct Command {
 impl Operation {
     fn abandoned(&self) -> bool {
         match self {
+            Self::Auth(command) => command.abandoned(),
             Self::Save { reply, .. }
             | Self::InsertSecret { reply, .. }
             | Self::ReplaceSecret { reply, .. }
@@ -100,6 +108,7 @@ impl Operation {
     fn reject(self, code: StorageErrorCode) {
         let error = StorageError::new(code);
         match self {
+            Self::Auth(command) => command.reject(error),
             Self::Save { reply, .. }
             | Self::InsertSecret { reply, .. }
             | Self::ReplaceSecret { reply, .. }
@@ -363,6 +372,7 @@ async fn writer(
             continue;
         }
         let reusable = match command.operation {
+            Operation::Auth(command) => command.execute(&mut connection).await,
             Operation::InsertSecret { record, reply } => {
                 let result = secrets::insert(&mut connection, record).await;
                 finish_operation(&mut connection, result, reply).await
