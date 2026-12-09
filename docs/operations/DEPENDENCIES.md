@@ -162,6 +162,11 @@ registry archives and notice hashes; it supersedes neither historical snapshot
 nor the release requirement to include complete target-specific notices. Raw
 parser errors are never exported; all three tested parsers can echo input values.
 
+The 2026-12-10 security follow-up pins `serde_json` 1.0.157 in the workspace
+and standalone SQLite qualification locks. The configuration inventory above
+is the historical P1-02 snapshot.
+[Advisories and archive verification](../planning/P6_01_AUTH_CONTRACT.md#post-merge-dependency-verification)
+
 
 ## Subsequent P1-03 storage dependencies
 

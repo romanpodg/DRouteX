@@ -130,6 +130,14 @@ fall outside the owner's independent metric scope. Revisit application findings
 during P6-02 API expansion or when a concrete defect changes this assessment.
 The failed check remains recorded on its own commit.
 
+CodeScene on final head `0fe2c26` reported a new-code score failure covered by
+the application disposition above and a nested-complexity metric in the DNS
+cancellation fixture. That fixture reports unexpected receives, rejects late
+datagrams and keeps watching after the documented Winsock UDP reset until its
+original deadline. Both native DNS profiles and the hosted Windows tests passed.
+The test metric is outside the owner's independent metric scope.
+[Final-head CodeScene result](https://codescene.io/projects/86145/delta/results/8708819)
+
 ## P3-02 client-role decision and open qualification
 
 D51/D52 tests-only composed qualification completed normal PR113 merge and

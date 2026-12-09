@@ -99,3 +99,39 @@ gateway tests stayed ignored in the all-feature run. The listener follow-up
 passed all six API tests, including the worker-cleanup regression.
 
 [CodeScene findings and follow-up](OPEN_DECISIONS.md#p6-01-codescene-findings)
+
+## Merge verification
+
+PR #131 merged at `cb855ac` on 2026-12-10. Its final head `0fe2c26` passed
+all 11 Foundation jobs, both Codecov patch checks and Codex Code Review without
+findings. The initial review request on that head hit the account usage limit.
+The completed review is on the same commit.
+[PR #131](https://github.com/romanpodg/DRouteX/pull/131)
+[Review receipt](https://github.com/romanpodg/DRouteX/pull/131#issuecomment-7564147532)
+[Foundation checks](https://github.com/romanpodg/DRouteX/actions/runs/46931212769)
+[Codecov](https://app.codecov.io/gh/romanpodg/DRouteX/pull/131)
+
+On that head, the unprivileged Debian DNS runs passed 125 all-features tests
+and 116 no-default-features tests. The earlier run as root was rejected by the
+protected-path fixture. The two controlled encrypted gateway tests passed on
+the prior head `0b4e062`. See the
+[Windows DNS fixture follow-up](P3_06_NEGATIVE_PATH_REVIEW.md#windows-dns-fixture-follow-up)
+for the prior Windows failures and fixture changes.
+
+## Post-merge dependency verification
+
+Fresh advisory data flagged the existing `serde_json` 1.0.154 pin in the
+exact-main run on `cb855ac`. That run failed dependency checking and skipped
+coverage upload. On 2026-12-10 the owner approved qualification and conditional
+adoption of 1.0.157, the earliest release that addresses all three advisories.
+[Exact-main run](https://github.com/romanpodg/DRouteX/actions/runs/48393726902)
+[RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
+[RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
+[RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659.html)
+
+The workspace and standalone SQLite qualification lockfiles use the official
+1.0.157 archive with SHA-256
+`debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc`.
+The patch preserves the MIT or Apache-2.0 license texts, selected features
+and other dependency pins. The vendored SQLx crate archive lockfile is
+retained for provenance. Both consuming builds resolve from their own locks.
