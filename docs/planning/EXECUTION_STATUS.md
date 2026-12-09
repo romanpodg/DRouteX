@@ -2,9 +2,13 @@
 
 ## Current execution card
 
-- On 2026-12-02 the owner accepted [D01](P6_01_AUTH_CONTRACT.md) and authorized
-  qualification and conditional adoption of the pinned authentication and private
-  HTTPS dependencies. P6-01 is in progress.
+- P6-01 merged into `main` at `cb855ac`. The final PR head passed all
+  Foundation jobs, both Codecov patch checks and Codex Code Review.
+  [P6-01 merge evidence](P6_01_AUTH_CONTRACT.md#merge-verification)
+- The exact-main dependency audit found three newly published advisories for
+  `serde_json` 1.0.154. P6-01 closeout requires the approved 1.0.157 follow-up
+  to pass the normal checks and review.
+  [Dependency verification](P6_01_AUTH_CONTRACT.md#post-merge-dependency-verification)
 - PR #129 merged at `38aa0a1`. Its final head `1ae667e` passed the applicable
   checks and Codex Code Review, and the owner accepted all three commits.
   The merge-commit Windows socket test passed on retry. Its first failure
@@ -18,8 +22,8 @@
   [Open acceptance evidence](P3_06_NEGATIVE_PATH_REVIEW.md#remaining-external-verification)
 
 - The P4-03 follow-up enforces the existing ClientHello deadline through a
-  successful parse and verifies the boundary with an injected clock. The
-  independent parser review and external gateway ingress acceptance remain open.
+  successful parse and verifies the boundary with an injected clock. External
+  gateway ingress acceptance remains open.
   [Deadline evidence](P4_03_TLS_PARSER_CANDIDATE.md#clienthello-deadline-follow-up)
 
 - PR #127 merged into `main`
@@ -30,10 +34,10 @@
   CodeScene check failed.
   [Merge verification](P3_06_NEGATIVE_PATH_REVIEW.md#pr-127-merge-verification)
 - P3-06 and P4-02/P4-03 remain in progress. Native Debian evidence covers
-  the experimental direct DNS-to-TLS path and controlled refusals. The
-  independent P4-03 parser review and production acceptance remain open.
-  P4-04 has preview relay evidence. Its backlog status remains `planned`
-  while P4-02 and P4-03 are open.
+  the experimental direct DNS-to-TLS path and controlled refusals. Production
+  origin pinning, parser acceptance and external gateway ingress remain open.
+  P3-07 still depends on P3-06. P4-04 has preview relay evidence and remains
+  `planned` while P4-02 and P4-03 are open.
 
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
   normal authorization-clock maintenance. The
@@ -49,7 +53,7 @@
   records the same outcome for both A and AAAA with the extended probe and two
   passing controlled encrypted tests covering the six requested refusals and
   lifecycle cases. The current preview is still experimental. The raw CodeScene
-  failure and independent external P4-03 review remain open.
+  failure remains recorded on its own head.
 
 - On 2026-11-10 the owner approved qualifying libsqlite3-sys 0.39.1 / SQLite
   3.54.1 on Windows and Debian and adopting it only after success. This addresses

@@ -116,9 +116,11 @@ Repository Roadmap/backlog reflect completion; external GitHub Project access
 remains blocked by the integration. The owner authorized P3-04 and selected BLOCK NXDOMAIN before profile-local
 records on 2026-11-02. P3-04 completed through PR122 and exact-main
 41344649618. P3-05 completed through PR124 and exact-main 41428157616.
-PR127 merged the experimental SmartDNS-to-TLS preview. P3-06 and P4-02/P4-03
-remain in progress.
-The P4-04 preview relay contributes evidence while its prerequisites remain open.
+PR #127 merged the experimental SmartDNS-to-TLS preview. P3-06 and P4-02/P4-03
+remain in progress. The P4-04 preview relay contributes evidence while its
+prerequisites remain open. PR #131 merged P6-01 private management authentication.
+P3-07 can start after P3-06 completes. P4-08 also requires the gateway work
+through P4-07 and the P10-02 access-control and host-permission checks.
 [Current acceptance gates](EXECUTION_STATUS.md#current-execution-card)
 
 Finish and merge each authorized implementation PR before starting the next.
