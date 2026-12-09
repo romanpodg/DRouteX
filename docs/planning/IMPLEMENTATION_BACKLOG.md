@@ -1,6 +1,6 @@
 # Implementation backlog
 
-**P6-01 authentication and production acceptance of the SmartDNS gateway are in progress.**
+**P6-01 is complete. Production acceptance of the SmartDNS gateway is in progress.**
 
 Accepted scope: CR-0001, DNS/proxy MVP before tunnels. See [ADR-0016](../architecture/adr/ADR-0016-dns-proxy-mvp-before-tunnels.md).
 
@@ -688,7 +688,7 @@ Status: **planned**. Delivery: **POST_MVP_PROTOCOLS** (CR-0001). Complexity: **L
 
 ### P6-01: Bootstrap authentication and administrator roles
 
-Status: **in_review**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§18,19,21,25.
+Status: **completed**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§18,19,21,25.
 
 | Field | Deliverable / evidence |
 |---|---|

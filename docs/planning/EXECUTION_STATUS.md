@@ -2,12 +2,13 @@
 
 ## Current execution card
 
-- P6-01 merged into `main` at `cb855ac`. The final PR head passed all
-  Foundation jobs, both Codecov patch checks and Codex Code Review.
+- P6-01 is complete. Its implementation merged into `main` at `cb855ac`.
+  The final PR head passed all Foundation jobs, both Codecov patch checks
+  and Codex Code Review.
   [P6-01 merge evidence](P6_01_AUTH_CONTRACT.md#merge-verification)
-- The exact-main dependency audit found three newly published advisories for
-  `serde_json` 1.0.154. P6-01 closeout requires the approved 1.0.157 follow-up
-  to pass the normal checks and review.
+- The first exact-main audit found three newly published advisories for
+  `serde_json` 1.0.154. The approved 1.0.157 follow-up passed review and
+  checks, merged at `ebc948d` and passed all 11 exact-main Foundation jobs.
   [Dependency verification](P6_01_AUTH_CONTRACT.md#post-merge-dependency-verification)
 - PR #129 merged at `38aa0a1`. Its final head `1ae667e` passed the applicable
   checks and Codex Code Review, and the owner accepted all three commits.
@@ -38,6 +39,7 @@
   origin pinning, parser acceptance and external gateway ingress remain open.
   P3-07 still depends on P3-06. P4-04 has preview relay evidence and remains
   `planned` while P4-02 and P4-03 are open.
+  [Separated-client preview and origin peer](P3_06_NEGATIVE_PATH_REVIEW.md#debian-preview-from-a-separate-client-namespace)
 
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
   normal authorization-clock maintenance. The

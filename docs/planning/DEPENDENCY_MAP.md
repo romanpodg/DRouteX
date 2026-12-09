@@ -1,6 +1,6 @@
 # Dependency map
 
-Status: P6-01 authentication and production acceptance of the SmartDNS gateway are in progress. Edges are planned prerequisites, not implemented crate dependencies.
+Status: P6-01 is complete. Production acceptance of the SmartDNS gateway is in progress. Edges are planned prerequisites, not implemented crate dependencies.
 
 ## Current release chain
 

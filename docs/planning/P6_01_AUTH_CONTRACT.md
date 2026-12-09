@@ -135,3 +135,15 @@ The workspace and standalone SQLite qualification lockfiles use the official
 The patch preserves the MIT or Apache-2.0 license texts, selected features
 and other dependency pins. The vendored SQLx crate archive lockfile is
 retained for provenance. Both consuming builds resolve from their own locks.
+
+PR #132 merged at `ebc948d` after all 11 Foundation jobs, both Codecov patch
+checks, CodeScene and Codex Code Review passed on `d1db8f5`.
+[PR #132](https://github.com/romanpodg/DRouteX/pull/132)
+[Review receipt](https://github.com/romanpodg/DRouteX/pull/132#issuecomment-7564416386)
+[Foundation checks](https://github.com/romanpodg/DRouteX/actions/runs/48395066941)
+[Codecov](https://app.codecov.io/gh/romanpodg/DRouteX/pull/132)
+[CodeScene](https://codescene.io/projects/86145/delta/results/8817315)
+
+All 11 Foundation jobs passed on exact main at `ebc948d`, including Windows,
+the refreshed advisory audit and coverage upload. P6-01 is complete.
+[Exact-main verification](https://github.com/romanpodg/DRouteX/actions/runs/48396984048)
