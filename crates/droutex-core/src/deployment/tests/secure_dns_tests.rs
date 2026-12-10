@@ -3,7 +3,6 @@ use droutex_common::{EndpointId, ListenerId, ProfileId, ResolverCredentialId, Se
 use droutex_config::{CompletePublication, snapshot::CredentialLink};
 use droutex_security::{Keyring, ResolverCapability, SecretPurpose};
 use serde_json::{Value, json};
-use std::net::SocketAddr;
 
 fn text(n: usize) -> String {
     typed::<ListenerId>(n).to_string()
@@ -93,10 +92,18 @@ fn activate(
         .unwrap();
 }
 
-fn addresses() -> (SocketAddr, SocketAddr) {
+fn listeners() -> (SecureDnsListener, SecureDnsListener) {
     (
-        "127.0.0.1:8443".parse().unwrap(),
-        "127.0.0.1:8853".parse().unwrap(),
+        SecureDnsListener {
+            id: typed(20),
+            transport: SecureDnsTransport::Doh,
+            local: "127.0.0.1:8443".parse().unwrap(),
+        },
+        SecureDnsListener {
+            id: typed(21),
+            transport: SecureDnsTransport::Dot,
+            local: "127.0.0.1:8853".parse().unwrap(),
+        },
     )
 }
 
@@ -119,45 +126,41 @@ fn capabilities_select_current_signed_profile_and_scope() {
             .code(),
         AdmissionCode::Unavailable
     );
-    let (doh, dot) = addresses();
-    let first_scope = index
-        .authenticate(&deployment, typed(20), SecureDnsTransport::Doh, doh, &first)
-        .unwrap();
-    let second_scope = index
-        .authenticate(
-            &deployment,
-            typed(20),
-            SecureDnsTransport::Doh,
-            doh,
-            &second,
-        )
-        .unwrap();
+    let (doh, dot) = listeners();
+    let first_scope = index.authenticate(&deployment, doh, &first).unwrap();
+    let second_scope = index.authenticate(&deployment, doh, &second).unwrap();
     assert_eq!(first_scope.credential(), typed::<ResolverCredentialId>(40));
     assert_eq!(first_scope.scope().endpoint, typed::<EndpointId>(30));
     assert_eq!(first_scope.scope().profile, typed::<ProfileId>(10));
     assert_eq!(second_scope.scope().profile, typed::<ProfileId>(11));
     assert_eq!(
         index
-            .authenticate(
-                &deployment,
-                typed(21),
-                SecureDnsTransport::Dot,
-                dot,
-                &second
-            )
+            .authenticate(&deployment, dot, &second)
             .unwrap()
             .scope(),
         second_scope.scope()
     );
-    for (listener, transport, bound, capability) in [
-        (typed(21), SecureDnsTransport::Dot, dot, &first),
-        (typed(20), SecureDnsTransport::Dot, doh, &second),
-        (typed(20), SecureDnsTransport::Doh, dot, &second),
-        (typed(20), SecureDnsTransport::Doh, doh, &unknown),
+    for (listener, capability) in [
+        (dot, &first),
+        (
+            SecureDnsListener {
+                transport: SecureDnsTransport::Dot,
+                ..doh
+            },
+            &second,
+        ),
+        (
+            SecureDnsListener {
+                local: dot.local,
+                ..doh
+            },
+            &second,
+        ),
+        (doh, &unknown),
     ] {
         assert_eq!(
             index
-                .authenticate(&deployment, listener, transport, bound, capability)
+                .authenticate(&deployment, listener, capability)
                 .unwrap_err()
                 .code(),
             AdmissionCode::Scope
@@ -169,13 +172,7 @@ fn capabilities_select_current_signed_profile_and_scope() {
     activate(&independent, &keyring, &document, &[&first, &second], 1);
     assert_eq!(
         index
-            .authenticate(
-                &independent,
-                typed(20),
-                SecureDnsTransport::Doh,
-                doh,
-                &first
-            )
+            .authenticate(&independent, doh, &first)
             .unwrap_err()
             .code(),
         AdmissionCode::Retired
@@ -196,7 +193,7 @@ fn capabilities_select_current_signed_profile_and_scope() {
     );
     assert_eq!(
         index
-            .authenticate(&deployment, typed(20), SecureDnsTransport::Doh, doh, &first)
+            .authenticate(&deployment, doh, &first)
             .unwrap_err()
             .code(),
         AdmissionCode::Retired
@@ -209,32 +206,20 @@ fn capabilities_select_current_signed_profile_and_scope() {
     assert_eq!(current.metadata().sequence.get(), 2);
     assert_eq!(
         current
-            .authenticate(&deployment, typed(20), SecureDnsTransport::Doh, doh, &first)
+            .authenticate(&deployment, doh, &first)
             .unwrap_err()
             .code(),
         AdmissionCode::Scope
     );
     assert_eq!(
         current
-            .authenticate(
-                &deployment,
-                typed(20),
-                SecureDnsTransport::Doh,
-                doh,
-                &second
-            )
+            .authenticate(&deployment, doh, &second)
             .unwrap()
             .scope(),
         second_scope.scope()
     );
     let replacement_scope = current
-        .authenticate(
-            &deployment,
-            typed(20),
-            SecureDnsTransport::Doh,
-            doh,
-            &replacement,
-        )
+        .authenticate(&deployment, doh, &replacement)
         .unwrap();
     assert_eq!(
         replacement_scope.credential(),

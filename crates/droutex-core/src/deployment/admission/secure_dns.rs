@@ -27,15 +27,25 @@ pub enum SecureDnsTransport {
 }
 
 impl SecureDnsTransport {
-    fn listener_transport(self) -> ListenerTransport {
-        match self {
-            Self::Doh => ListenerTransport::Doh,
-            Self::Dot => ListenerTransport::Dot,
+    fn from_config(transport: ListenerTransport) -> Option<Self> {
+        match transport {
+            ListenerTransport::Doh => Some(Self::Doh),
+            ListenerTransport::Dot => Some(Self::Dot),
+            _ => None,
         }
     }
 }
 
-type Listeners = HashMap<ListenerId, (ListenerTransport, SocketAddr)>;
+/// Listener facts supplied by the serving adapter from its configuration and
+/// prebound socket. Do not populate them from the request.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SecureDnsListener {
+    pub id: ListenerId,
+    pub transport: SecureDnsTransport,
+    pub local: SocketAddr,
+}
+
+type Listeners = HashMap<ListenerId, SecureDnsListener>;
 type Bindings = HashMap<(ListenerId, ResolverCredentialId), DnsProfileBinding>;
 type Verifiers = HashMap<ResolverLookupKey, ResolverCredentialId>;
 
@@ -67,17 +77,20 @@ impl Deployment {
         if document.schema_version != 2 {
             return Err(AdmissionError(AdmissionCode::Unavailable));
         }
-        let listeners: HashMap<_, _> = document
+        let listeners: Listeners = document
             .listeners
             .iter()
-            .filter(|listener| {
-                listener.enabled
-                    && matches!(
-                        listener.transport,
-                        ListenerTransport::Doh | ListenerTransport::Dot
-                    )
+            .filter(|listener| listener.enabled)
+            .filter_map(|listener| {
+                Some((
+                    listener.id,
+                    SecureDnsListener {
+                        id: listener.id,
+                        transport: SecureDnsTransport::from_config(listener.transport)?,
+                        local: listener.bind,
+                    },
+                ))
             })
-            .map(|listener| (listener.id, (listener.transport, listener.bind)))
             .collect();
         let bindings = scoped_bindings(document, &listeners)?;
         let verifiers = open_verifiers(&decision, keyring, &bindings)?;
@@ -109,35 +122,40 @@ fn scoped_bindings(document: &Configuration, listeners: &Listeners) -> Result<Bi
             endpoint: endpoint.id,
             profile: endpoint.profile,
         };
-        for access in &endpoint.access {
-            let (listener, credentials) = match access {
-                DnsAccess::Doh {
-                    listener,
-                    credentials,
-                }
-                | DnsAccess::Dot {
-                    listener,
-                    credentials,
-                } => (listener, credentials),
-                DnsAccess::Udp { .. } | DnsAccess::Tcp { .. } => continue,
-            };
-            if !listeners.contains_key(listener) {
-                continue;
-            }
-            for credential in credentials
-                .iter()
-                .filter(|credential| active.contains(credential))
-            {
-                if bindings.len() == MAX_RESOURCE_ENTRIES {
-                    return Err(AdmissionError(AdmissionCode::Scope));
-                }
-                if bindings.insert((*listener, *credential), scope).is_some() {
-                    return Err(AdmissionError(AdmissionCode::Scope));
-                }
+        let keys = endpoint
+            .access
+            .iter()
+            .filter_map(|access| secure_access(access, listeners))
+            .flat_map(|(listener, credentials)| {
+                credentials
+                    .iter()
+                    .map(move |&credential| (listener, credential))
+            });
+        for key in keys.filter(|(_, credential)| active.contains(credential)) {
+            if bindings.len() == MAX_RESOURCE_ENTRIES || bindings.insert(key, scope).is_some() {
+                return Err(AdmissionError(AdmissionCode::Scope));
             }
         }
     }
     Ok(bindings)
+}
+
+fn secure_access<'config>(
+    access: &'config DnsAccess,
+    listeners: &Listeners,
+) -> Option<(ListenerId, &'config [ResolverCredentialId])> {
+    let (listener, transport, credentials) = match access {
+        DnsAccess::Doh {
+            listener,
+            credentials,
+        } => (listener, SecureDnsTransport::Doh, credentials),
+        DnsAccess::Dot {
+            listener,
+            credentials,
+        } => (listener, SecureDnsTransport::Dot, credentials),
+        DnsAccess::Udp { .. } | DnsAccess::Tcp { .. } => return None,
+    };
+    (listeners.get(listener)?.transport == transport).then_some((*listener, credentials))
 }
 
 fn open_verifiers(
@@ -228,13 +246,11 @@ impl SecureDnsIndex {
     pub fn authenticate<'store>(
         &self,
         deployment: &'store Deployment,
-        listener: ListenerId,
-        transport: SecureDnsTransport,
-        bound: SocketAddr,
+        listener: SecureDnsListener,
         capability: &ResolverCapability,
     ) -> Result<SecureDnsIdentity<'store>> {
         let scope_error = AdmissionError(AdmissionCode::Scope);
-        if self.listeners.get(&listener) != Some(&(transport.listener_transport(), bound)) {
+        if self.listeners.get(&listener.id) != Some(&listener) {
             return Err(scope_error);
         }
         let credential = *self
@@ -243,7 +259,7 @@ impl SecureDnsIndex {
             .ok_or(scope_error)?;
         let scope = *self
             .bindings
-            .get(&(listener, credential))
+            .get(&(listener.id, credential))
             .ok_or(scope_error)?;
         let generation = self
             .generation

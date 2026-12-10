@@ -3,7 +3,7 @@ mod clock;
 mod io;
 mod quota;
 mod secure_dns;
-pub use secure_dns::{SecureDnsIdentity, SecureDnsIndex, SecureDnsTransport};
+pub use secure_dns::{SecureDnsIdentity, SecureDnsIndex, SecureDnsListener, SecureDnsTransport};
 mod smartdns;
 use super::{Cancellation, Decision, Deployment, DeploymentError, ErrorCode, Journal};
 use droutex_common::{DnsProfileBinding, GatewayNetworkIdentity, ListenerId, NetworkGroupId};
