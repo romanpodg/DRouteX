@@ -114,6 +114,14 @@ IPv6/QUIC/application enforcement.
 | D54 | Owner accepted the complete scoped TTL/negative cache profile: Endpoint/Profile/network-group/generation and upstream/mode/validation isolation; whole-response TTL at most3600s, SOA-backed exact-question negatives at most60s; persistent16MiB/2048 node and2MiB/256 scope limits; bounded FIFO, independent misses and cold generation transitions. No failure caching, stale serving or empty-RDATA repair/profile change. | P3-03 completed through PR117/118/120 and fresh exact-main41292606417; prior failures retained, later tasks planned | Direct owner reply2026-11-01 accepting all choices and requesting implementation plus Project/Roadmap updates; [accepted contract](P3_03_CACHE_CONTRACT.md) and [actual evidence](P3_03_CACHE_REVIEW.md). |
 | D55 | Owner approved qualification of libsqlite3-sys 0.39.1 / SQLite 3.54.1 on Windows and Debian and adoption only after successful checks, addressing RUSTSEC-2026-0459. This supersedes D26's exact native dependency selection. SQLx 0.9.0/Tokio 1.53.3 and the accepted feature/license/storage profile remain unchanged. The existing vendored manifest requires >=0.39.1, <0.40.0; both consuming lockfiles pin 0.39.1. | P1-03 security maintenance within PR127; normal current-head CI/review required | Direct owner reply2026-11-10; [security follow-up](P1_03_SQLITE_SECURITY_UPDATE.md). |
 
+## P6-02 OpenAPI contract check
+
+CodeScene failed on [PR #134 head `823f337`](https://codescene.io/projects/86145/delta/results/8824538).
+Its finding was the branching metric in the OpenAPI fixture test. The scope
+exclusion in D16 applies to that test. Review separately found that the test
+could accept an unexpected empty `requestBody` declaration. The follow-up
+checks the presence and contents of the request and response schemas.
+
 ## P6-01 CodeScene findings
 
 CodeScene failed on PR #131 head `60c4a86`. Its critical listener finding

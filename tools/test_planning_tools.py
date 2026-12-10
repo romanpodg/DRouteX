@@ -67,6 +67,11 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual(set(spec['paths']), set(fixture['operations']))
         session_security = [{'SessionCookie': [], 'CsrfHeader': []}]
         schemas = spec['components']['schemas']
+
+        def schema_content(name):
+            self.assertIn(name, schemas)
+            return {'application/json': {'schema': {'$ref': f'#/components/schemas/{name}'}}}
+
         for path, expected in fixture['operations'].items():
             with self.subTest(path=path):
                 self.assertEqual(set(spec['paths'][path]), {'post'})
@@ -77,16 +82,19 @@ class ValidatorTests(unittest.TestCase):
                 responses = operation['responses']
                 self.assertEqual(set(responses), {success, 'default'})
                 self.assertEqual(responses['default'], {'$ref': '#/components/responses/AuthError'})
-                request = operation.get('requestBody')
-                if request is not None:
+                request_name = expected['request']
+                if request_name is None:
+                    self.assertNotIn('requestBody', operation)
+                else:
+                    request = operation['requestBody']
                     self.assertIs(request['required'], True)
-                for contract, name in ((request, expected['request']), (responses[success], expected['response'])):
-                    content = (contract or {}).get('content')
-                    if name is None:
-                        self.assertIsNone(content)
-                    else:
-                        self.assertIn(name, schemas)
-                        self.assertEqual(content['application/json']['schema'], {'$ref': f'#/components/schemas/{name}'})
+                    self.assertEqual(request['content'], schema_content(request_name))
+                response_name = expected['response']
+                response = responses[success]
+                if response_name is None:
+                    self.assertNotIn('content', response)
+                else:
+                    self.assertEqual(response['content'], schema_content(response_name))
         origin = spec['components']['parameters']['Origin']
         self.assertEqual((origin['in'], origin['name'], origin['required']), ('header', 'Origin', True))
         error = schemas['Error']
