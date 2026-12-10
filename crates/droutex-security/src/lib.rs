@@ -1,12 +1,14 @@
-//! Bounded encrypted records and externally provisioned keys. No caller authentication,
-//! token verification, anti-rollback authority or plaintext export interface.
+//! Bounded encrypted records, externally provisioned keys and resolver verifiers.
+//! The application owns caller authorization and credential provisioning.
 mod envelope;
 mod keyring;
 mod paths;
+mod resolver_capability;
 mod signing;
 
 pub use envelope::{EncryptedSecret, SecretContext, SecretPurpose};
 pub use keyring::{KeyId, Keyring, MAX_KEYS};
+pub use resolver_capability::{ResolverCapability, ResolverLookupKey, ResolverVerifier};
 pub use signing::{
     SigningError, SigningErrorCode, SigningKey, SigningKeyId, SnapshotTrust, sha256,
 };
