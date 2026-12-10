@@ -10,6 +10,25 @@ modified sources. Original DRouteX licensing is unchanged. Other licenses
 and new dependencies retain owner review. No legal compatibility opinion is implied
 by a technical SPDX/policy check.
 
+## December 2026 lockfile maintenance
+
+On 2026-12-10 the owner approved qualifying `pin-project-lite` 0.2.19 and
+updating the consuming lockfiles after verification. The maintainer yanked
+0.2.17 over a pinning soundness problem and fixed it in 0.2.19. The downloaded
+archive matched the registry checksum
+`f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe`.
+Its Apache and MIT license files match the hashes in the original inventory.
+[Upstream release](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19)
+
+Cargo resolved only the version and checksum of `pin-project-lite` in the
+workspace and the four DNS, TLS and SQLite qualification lockfiles that use it.
+The upstream lockfile included with the vendored SQLx crate remains part of its
+recorded provenance. On Debian 13, the workspace passed `cargo check` for all
+targets and all five updated locks passed the locked dependency audit. Existing
+Serde-family yank warnings remain a separate maintenance item. The isolated
+HTTP/2 candidate also passed its locked audit and TLS negotiation smoke using
+0.2.19. This update adds no runtime feature or dependency edge.
+
 ## Exact candidates and provenance
 
 | Crate | Version | Registry license expression | Declared Rust minimum | Archive SHA-256 |
