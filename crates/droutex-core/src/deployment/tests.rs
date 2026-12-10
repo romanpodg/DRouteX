@@ -10,6 +10,7 @@ use droutex_security::{SigningKey, SigningKeyId};
 use std::str::FromStr;
 mod admission_tests;
 mod explain_tests;
+mod secure_dns_tests;
 
 fn typed<T: FromStr>(n: usize) -> T
 where

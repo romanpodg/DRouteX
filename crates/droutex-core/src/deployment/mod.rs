@@ -4,8 +4,8 @@ mod admission;
 mod artifacts;
 pub use admission::{
     AdmissionAttempt, AdmissionCode, AdmissionConsumption, AdmissionError, AdmissionScope,
-    AuthorizedRequest, AutomaticLearning, DnsIoCheck, GatewayIoCheck, SmartDnsBinding,
-    SmartDnsIngress,
+    AuthorizedRequest, AutomaticLearning, DnsIoCheck, GatewayIoCheck, SecureDnsIdentity,
+    SecureDnsIndex, SecureDnsTransport, SmartDnsBinding, SmartDnsIngress,
 };
 mod explain;
 pub use explain::SimulationReport;
