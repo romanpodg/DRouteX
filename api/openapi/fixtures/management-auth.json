@@ -1,0 +1,24 @@
+{
+  "operations": {
+    "/api/v1/auth/setup/start": {"success": 200, "request": "SetupClaim", "response": "Ceremony", "session": false},
+    "/api/v1/auth/invitation/start": {"success": 200, "request": "InvitationClaim", "response": "Ceremony", "session": false},
+    "/api/v1/auth/recovery/start": {"success": 200, "request": "RecoveryClaim", "response": "Ceremony", "session": false},
+    "/api/v1/auth/enrollment/finish": {"success": 204, "request": "Confirmation", "response": null, "session": false},
+    "/api/v1/auth/login": {"success": 204, "request": "Login", "response": null, "session": false},
+    "/api/v1/auth/session": {"success": 200, "request": null, "response": "Session", "session": true},
+    "/api/v1/auth/logout": {"success": 204, "request": null, "response": null, "session": true},
+    "/api/v1/auth/access/invite": {"success": 200, "request": "NewInvitation", "response": "Invitation", "session": true},
+    "/api/v1/auth/access/change": {"success": 204, "request": "AccessChange", "response": null, "session": true}
+  },
+  "errors": {
+    "invalid_request": 400,
+    "access_denied": 403,
+    "not_found": 404,
+    "method_not_allowed": 405,
+    "conflict": 409,
+    "setup_closed": 409,
+    "last_owner": 409,
+    "try_later": 429,
+    "unavailable": 503
+  }
+}

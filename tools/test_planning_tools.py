@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import yaml
+
 import build_doc_graph as graph
 import capture_setup_inventory as inventory
 import render_planning as renderer
@@ -57,6 +59,49 @@ class RendererTests(TemporaryProject):
 
 
 class ValidatorTests(unittest.TestCase):
+    def test_management_openapi_matches_the_wire_fixtures(self):
+        folder = ROOT / 'api/openapi'
+        spec = yaml.safe_load((folder / 'management-auth.yaml').read_text(encoding='utf-8'))
+        fixture = json.loads((folder / 'fixtures/management-auth.json').read_text(encoding='utf-8'))
+        self.assertEqual(spec['openapi'], '3.1.0')
+        self.assertEqual(set(spec['paths']), set(fixture['operations']))
+        session_security = [{'SessionCookie': [], 'CsrfHeader': []}]
+        schemas = spec['components']['schemas']
+
+        def schema_content(name):
+            self.assertIn(name, schemas)
+            return {'application/json': {'schema': {'$ref': f'#/components/schemas/{name}'}}}
+
+        for path, expected in fixture['operations'].items():
+            with self.subTest(path=path):
+                self.assertEqual(set(spec['paths'][path]), {'post'})
+                operation = spec['paths'][path]['post']
+                self.assertEqual(operation.get('security'), session_security if expected['session'] else None)
+                self.assertIn({'$ref': '#/components/parameters/Origin'}, operation['parameters'])
+                success = str(expected['success'])
+                responses = operation['responses']
+                self.assertEqual(set(responses), {success, 'default'})
+                self.assertEqual(responses['default'], {'$ref': '#/components/responses/AuthError'})
+                request_name = expected['request']
+                if request_name is None:
+                    self.assertNotIn('requestBody', operation)
+                else:
+                    request = operation['requestBody']
+                    self.assertIs(request['required'], True)
+                    self.assertEqual(request['content'], schema_content(request_name))
+                response_name = expected['response']
+                response = responses[success]
+                if response_name is None:
+                    self.assertNotIn('content', response)
+                else:
+                    self.assertEqual(response['content'], schema_content(response_name))
+        origin = spec['components']['parameters']['Origin']
+        self.assertEqual((origin['in'], origin['name'], origin['required']), ('header', 'Origin', True))
+        error = schemas['Error']
+        self.assertIs(error['additionalProperties'], False)
+        self.assertEqual(error['required'], ['code'])
+        self.assertCountEqual(error['properties']['code']['enum'], fixture['errors'])
+
     def test_pure_simulation_output_contract_preserves_honesty_and_redaction(self):
         folder = ROOT / 'api/schemas/explain'
         schema = json.loads((folder / 'simulation-v1.schema.json').read_text(encoding='utf-8'))

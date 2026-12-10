@@ -703,7 +703,7 @@ Status: **completed**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specifica
 
 ### P6-02: Publish versioned API/error contracts
 
-Status: **planned**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§12,18.
+Status: **in_progress**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§12,18.
 
 | Field | Deliverable / evidence |
 |---|---|
