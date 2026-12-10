@@ -2,6 +2,13 @@ openapi: 3.1.0
 info:
   title: DRouteX private management authentication
   version: 0.1.0
+  description: >-
+    Operations with a JSON request body accept at most 4096 bytes. Every request
+    inside the HTTP router must supply the exact configured Host and HTTPS Origin. The
+    router returns a typed error for an unknown path or unsupported method.
+    HEAD responses carry the status and headers with an empty body. The router
+    sends Cache-Control no-store for all responses. TLS and HTTP transport
+    failures can happen before the request reaches the router.
 paths:
   /api/v1/auth/setup/start:
     post:
@@ -197,7 +204,10 @@ components:
       name: X-DRouteX-CSRF
   responses:
     AuthError:
-      description: Invalid request, denied access, transaction conflict, throttled attempt or unavailable service
+      description: >-
+        HTTP 400 invalid_request, 403 access_denied, 404 not_found, 405
+        method_not_allowed, 409 conflict, setup_closed or last_owner, 429
+        try_later, or 503 unavailable. Error bodies contain only the stable code.
       content:
         application/json:
           schema:
@@ -258,6 +268,7 @@ components:
         otp:
           $ref: '#/components/schemas/Otp'
         password:
+          description: Required for setup and invitation enrollment. Omit or send null for factor recovery.
           oneOf:
             - $ref: '#/components/schemas/Password'
             - type: 'null'
@@ -332,3 +343,13 @@ components:
       properties:
         code:
           type: string
+          enum:
+            - invalid_request
+            - access_denied
+            - not_found
+            - method_not_allowed
+            - conflict
+            - setup_closed
+            - last_owner
+            - try_later
+            - unavailable

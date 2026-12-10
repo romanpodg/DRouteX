@@ -10,6 +10,11 @@
   `serde_json` 1.0.154. The approved 1.0.157 follow-up passed review and
   checks, merged at `ebc948d` and passed all 11 exact-main Foundation jobs.
   [Dependency verification](P6_01_AUTH_CONTRACT.md#post-merge-dependency-verification)
+- P6-02 has started on the access-control path to P4-08. The private
+  management routes now share a typed error envelope. OpenAPI fixtures cover
+  the authentication route inventory and Origin and session requirements.
+  Router tests cover the JSON request limit. Pagination remains open.
+  [P6-02](https://github.com/romanpodg/DRouteX/issues/62)
 - PR #129 merged at `38aa0a1`. Its final head `1ae667e` passed the applicable
   checks and Codex Code Review, and the owner accepted all three commits.
   The merge-commit Windows socket test passed on retry. Its first failure

@@ -1,12 +1,12 @@
 use super::*;
 use axum::{
     body::{Body, to_bytes},
-    http::Request,
+    http::{Method, Request},
 };
 use droutex_security::Keyring;
 use droutex_storage::Storage;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::LazyLock};
 use totp_rs::Totp;
 use tower::ServiceExt;
 
@@ -14,6 +14,12 @@ const AUTHORITY: &str = "localhost:8443";
 const ORIGIN: &str = "https://localhost:8443";
 const PASSWORD: &str = "qualification passphrase";
 const NOW: i64 = 2_000_000_010;
+static CONTRACT: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../../api/openapi/fixtures/management-auth.json"
+    ))
+    .unwrap()
+});
 
 struct Directory(PathBuf);
 impl Directory {
@@ -67,7 +73,8 @@ async fn post(
     cookie: Option<&str>,
     csrf: Option<&str>,
 ) -> Reply {
-    let mut request = Request::post(format!("/api/v1/auth/{path}"))
+    let path = format!("/api/v1/auth/{path}");
+    let mut request = Request::post(&path)
         .header(header::HOST, AUTHORITY)
         .header(header::CONTENT_TYPE, "application/json");
     if let Some(origin) = origin {
@@ -79,11 +86,26 @@ async fn post(
     if let Some(csrf) = csrf {
         request = request.header(CSRF_HEADER, csrf);
     }
-    let response = app
-        .clone()
-        .oneshot(request.body(Body::from(body.to_string())).unwrap())
-        .await
-        .unwrap();
+    let body = if body.is_null() {
+        Body::empty()
+    } else {
+        Body::from(body.to_string())
+    };
+    let reply = exchange(app, request.body(body).unwrap()).await;
+    if reply.status.is_success() {
+        let expected = &CONTRACT["operations"][path.as_str()];
+        assert_eq!(expected["success"], reply.status.as_u16(), "{path}");
+        assert_eq!(
+            expected["response"].is_null(),
+            reply.body.is_null(),
+            "{path}"
+        );
+    }
+    reply
+}
+
+async fn exchange(app: &Router, request: Request<Body>) -> Reply {
+    let response = app.clone().oneshot(request).await.unwrap();
     let (meta, data) = response.into_parts();
     let bytes = to_bytes(data, 4096).await.unwrap();
     let result = if bytes.is_empty() {
@@ -97,6 +119,112 @@ async fn post(
         headers: meta.headers,
         body: result,
     }
+}
+
+#[tokio::test]
+async fn openapi_routes_use_private_guards_and_typed_routing_errors() {
+    let directory = Directory::new();
+    let storage = Storage::open(directory.0.clone()).await.unwrap();
+    let app = app(&storage, [0; 32]);
+    for (path, operation) in CONTRACT["operations"].as_object().unwrap() {
+        let denied = exchange(&app, Request::post(path).body(Body::empty()).unwrap()).await;
+        assert_eq!(denied.status, StatusCode::FORBIDDEN, "{path}");
+        assert_eq!(denied.body, json!({"code": "access_denied"}));
+
+        let wrong_method = exchange(
+            &app,
+            Request::get(path)
+                .header(header::HOST, AUTHORITY)
+                .header(header::ORIGIN, ORIGIN)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            wrong_method.status,
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{path}"
+        );
+        assert_eq!(wrong_method.headers[header::ALLOW], Method::POST.as_str());
+        assert_eq!(wrong_method.body, json!({"code": "method_not_allowed"}));
+
+        if !operation["request"].is_null() {
+            let path = path.strip_prefix("/api/v1/auth/").unwrap();
+            let missing_body = call(&app, path, Value::Null).await;
+            assert_eq!(missing_body.status, StatusCode::BAD_REQUEST, "{path}");
+            assert_eq!(missing_body.body, json!({"code": "invalid_request"}));
+        }
+
+        if operation["session"] == true {
+            let body = match path.as_str() {
+                "/api/v1/auth/access/invite" => json!({"login": "next", "role": "admin"}),
+                "/api/v1/auth/access/change" => json!({
+                    "user_id": "10000000-0000-4000-8000-000000000001", "role": "operator", "enabled": true
+                }),
+                _ => Value::Null,
+            };
+            let path = path.strip_prefix("/api/v1/auth/").unwrap();
+            let missing_session = call(&app, path, body).await;
+            assert_eq!(missing_session.status, StatusCode::FORBIDDEN, "{path}");
+            assert_eq!(missing_session.body, json!({"code": "access_denied"}));
+        }
+    }
+    let missing = exchange(
+        &app,
+        Request::post("/api/v1/unknown")
+            .header(header::HOST, AUTHORITY)
+            .header(header::ORIGIN, ORIGIN)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    assert_eq!(missing.body, json!({"code": "not_found"}));
+    let head = exchange(
+        &app,
+        Request::head("/api/v1/auth/login")
+            .header(header::HOST, AUTHORITY)
+            .header(header::ORIGIN, ORIGIN)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(head.status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(head.headers[header::ALLOW], Method::POST.as_str());
+    assert!(head.body.is_null());
+}
+
+#[tokio::test]
+async fn json_limit_accepts_boundary_and_redacts_rejections() {
+    let directory = Directory::new();
+    let storage = Storage::open(directory.0.clone()).await.unwrap();
+    let claim = crypto::new_token().unwrap();
+    let app = app(&storage, claim.1);
+    let body = json!({"login": "owner", "claim": claim.0}).to_string();
+    for (input, content_type) in [
+        (format!("{body:4097}"), "application/json"),
+        (format!("{body} rejected-marker"), "application/json"),
+        (body.clone(), "text/plain"),
+    ] {
+        let response = setup_request(&app, input, content_type).await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST);
+        assert_eq!(response.body, json!({"code": "invalid_request"}));
+    }
+    let exact = setup_request(&app, format!("{body:4096}"), "application/json").await;
+    assert_eq!(exact.status, StatusCode::OK);
+}
+
+async fn setup_request(app: &Router, body: String, content_type: &str) -> Reply {
+    exchange(
+        app,
+        Request::post("/api/v1/auth/setup/start")
+            .header(header::HOST, AUTHORITY)
+            .header(header::ORIGIN, ORIGIN)
+            .header(header::CONTENT_TYPE, content_type)
+            .body(Body::from(body))
+            .unwrap(),
+    )
+    .await
 }
 
 async fn call(app: &Router, path: &str, body: Value) -> Reply {
@@ -407,12 +535,11 @@ async fn mfa_session_csrf_recovery_and_owner_only_mutation() {
         call(&app, "recovery/start", start).await.status,
         StatusCode::FORBIDDEN
     );
-    assert_eq!(
-        call(&app, "login", login_body("owner", &recovery.body))
-            .await
-            .status,
-        StatusCode::NO_CONTENT
-    );
+    let owner_login = call(&app, "login", login_body("owner", &recovery.body)).await;
+    assert_eq!(owner_login.status, StatusCode::NO_CONTENT);
+    let (owner_session, owner_csrf) = cookies(&owner_login.headers);
+    let operator_profile = authenticated(&app, "session", Value::Null, &op_session, &op_csrf).await;
+    assert_eq!(operator_profile.status, StatusCode::OK);
     assert_eq!(
         authenticated(&app, "logout", Value::Null, &op_session, &op_csrf)
             .await
@@ -425,5 +552,14 @@ async fn mfa_session_csrf_recovery_and_owner_only_mutation() {
             .status,
         StatusCode::FORBIDDEN
     );
+    let disabled = authenticated(
+        &app,
+        "access/change",
+        json!({"user_id": operator_profile.body["user_id"], "role": "operator", "enabled": false}),
+        &owner_session,
+        &owner_csrf,
+    )
+    .await;
+    assert_eq!(disabled.status, StatusCode::NO_CONTENT);
     store.close().await.unwrap();
 }

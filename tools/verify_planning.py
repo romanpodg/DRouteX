@@ -218,7 +218,8 @@ def validate_client_qualification(plan, by_id):
 def validate_forwarding(plan, by_id):
     authorization = plan['execution_authorization']
     assert authorization.get('decision') == 'smartdns_binding_decision', 'Unexpected active execution decision'
-    assert authorization.get('additional_scope') == ['P4-02', 'P4-03', 'P4-04'], 'Unexpected additional execution scope'
+    assert authorization.get('additional_scope') == ['P4-02', 'P4-03', 'P4-04', 'P6-02'], 'Unexpected additional execution scope'
+    assert authorization.get('management_continuation'), 'Missing management continuation authorization'
     decision = plan.get('dns_forwarding_decision', {})
     assert decision.get('status') == 'accepted' and decision.get('source'), 'Missing owner forwarding decision'
     assert decision.get('production_adoption') == 'conditional', 'Forwarding adoption requires its application proof'
@@ -340,7 +341,14 @@ def validate_review_boundary(plan):
     assert plan['secret_storage_decision']['status'] == 'accepted' and plan['secret_storage_decision']['source'], 'Missing owner secret storage decision'
     assert plan['draft_revision_decision']['status'] == 'accepted' and plan['draft_revision_decision']['source'], 'Missing owner draft revision decision'
     validate_management_authentication(plan, by_id)
-    assert all(task['status'] == 'planned' for task in plan['tasks'] if task['id'] not in {'P0-01', 'P0-02', 'P0-03', 'P0-04', 'P0-05', 'P1-01', 'P1-02', 'P1-03', 'P1-04', 'P1-05', 'P1-06', 'P1-07', 'P2-01', 'P2-02', 'P2-03', 'P2-04', 'P2-07', 'P2-05', 'P2-06', 'P4-01', 'P3-01', 'P3-02', 'P3-03', 'P3-04', 'P3-05', 'P3-06', 'P4-02', 'P4-03', 'P4-04', 'P6-01'}), 'Work exceeds authorized scope'
+    allowed = {
+        'P0-01', 'P0-02', 'P0-03', 'P0-04', 'P0-05',
+        'P1-01', 'P1-02', 'P1-03', 'P1-04', 'P1-05', 'P1-06', 'P1-07',
+        'P2-01', 'P2-02', 'P2-03', 'P2-04', 'P2-05', 'P2-06', 'P2-07',
+        'P3-01', 'P3-02', 'P3-03', 'P3-04', 'P3-05', 'P3-06', 'P4-01', 'P6-01',
+        *plan['execution_authorization']['additional_scope'],
+    }
+    assert all(task['status'] == 'planned' for task in plan['tasks'] if task['id'] not in allowed), 'Work exceeds authorized scope'
     assert plan['network_lab_decision']['source'], 'Missing lab authorization'
     assert by_id['P0-03']['status'] == 'completed', 'Native Debian 13 fixture gate is not complete'
     native = plan['network_lab_decision'].get('native_acceptance', {})

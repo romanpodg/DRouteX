@@ -1392,7 +1392,7 @@
       "security": "Authentication applies to diagnostics, metrics and exports too",
       "quality": "Q-RUST for Rust; Q-WEB for frontend; Q-LINUX for OS/network behavior; Q-DOC for docs. External Codecov/CodeScene only after activation; report unavailable evidence.",
       "complexity": "M",
-      "status": "planned",
+      "status": "in_progress",
       "definition_of_done": "Task acceptance and negative tests pass; applicable quality bundle passes; security/architecture review recorded; docs and traceability updated; no secrets or unintended changes; unverified required integration keeps task open.",
       "delivery": "MVP",
       "scope_change": "CR-0001"
@@ -2644,10 +2644,12 @@
     "scope": "Implement P3-06; deployment remains separate.",
     "through_task": "P3-06",
     "decision": "smartdns_binding_decision",
+    "management_continuation": "The owner requested continued work on the access-control dependencies of P4-08. P6-02 follows completed P6-01 and P2-06.",
     "additional_scope": [
       "P4-02",
       "P4-03",
-      "P4-04"
+      "P4-04",
+      "P6-02"
     ]
   },
   "design_proposals": [

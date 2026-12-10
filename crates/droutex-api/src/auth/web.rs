@@ -1,4 +1,5 @@
 use super::{Auth, Failure, SetupCeremony, crypto};
+use crate::contracts::{ApiError, MAX_JSON_BYTES};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Request, State, rejection::JsonRejection},
@@ -41,7 +42,9 @@ pub(crate) fn router(auth: Auth, origin: HeaderValue, authority: HeaderValue) ->
         .route("/api/v1/auth/logout", post(logout))
         .route("/api/v1/auth/access/invite", post(invite))
         .route("/api/v1/auth/access/change", post(change))
-        .layer(DefaultBodyLimit::max(4096))
+        .fallback(|| async { ApiError::NotFound })
+        .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
+        .layer(DefaultBodyLimit::max(MAX_JSON_BYTES))
         .layer(middleware::from_fn_with_state(web.clone(), private_request))
         .with_state(web)
 }
@@ -364,23 +367,18 @@ fn body<T>(json: Result<Json<T>, JsonRejection>) -> Result<T, Failure> {
     json.map(|Json(body)| body).map_err(|_| Failure::Invalid)
 }
 
-#[derive(Serialize)]
-struct ErrorBody {
-    code: &'static str,
-}
-
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        let (status, code) = match self {
-            Self::Invalid => (StatusCode::BAD_REQUEST, "invalid_request"),
-            Self::Denied => (StatusCode::FORBIDDEN, "access_denied"),
-            Self::Throttled => (StatusCode::TOO_MANY_REQUESTS, "try_later"),
-            Self::Conflict => (StatusCode::CONFLICT, "conflict"),
-            Self::SetupClosed => (StatusCode::CONFLICT, "setup_closed"),
-            Self::LastOwner => (StatusCode::CONFLICT, "last_owner"),
-            Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+        let error = match self {
+            Self::Invalid => ApiError::InvalidRequest,
+            Self::Denied => ApiError::AccessDenied,
+            Self::Throttled => ApiError::TryLater,
+            Self::Conflict => ApiError::Conflict,
+            Self::SetupClosed => ApiError::SetupClosed,
+            Self::LastOwner => ApiError::LastOwner,
+            Self::Unavailable => ApiError::Unavailable,
         };
-        (status, Json(ErrorBody { code })).into_response()
+        error.into_response()
     }
 }
 
