@@ -397,7 +397,7 @@ Status: **completed**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specifica
 
 ### P3-07: Implement personal DoH/DoT endpoints and DNS diagnostics
 
-Status: **planned**. Delivery: **MVP** (CR-0001). Complexity: **L**. Specification: §§9,12,20,22.
+Status: **in_progress**. Delivery: **MVP** (CR-0001). Complexity: **L**. Specification: §§9,12,20,22.
 
 | Field | Deliverable / evidence |
 |---|---|

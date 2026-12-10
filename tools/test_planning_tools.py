@@ -166,7 +166,9 @@ class ValidatorTests(unittest.TestCase):
         missing_evidence = copy.deepcopy(plan)
         missing_evidence['foundation_review']['source'] = ''
         later_work = copy.deepcopy(plan)
-        next(t for t in later_work['tasks'] if t['id'] == 'P3-07')['status'] = 'in_progress'
+        next(t for t in later_work['tasks'] if t['id'] == 'P4-05')['status'] = 'in_progress'
+        missing_secure_dns_approval = copy.deepcopy(plan)
+        missing_secure_dns_approval['execution_authorization']['secure_dns_continuation'] = ''
         unfinished_dependencies = copy.deepcopy(plan)
         next(t for t in unfinished_dependencies['tasks'] if t['id'] == 'P0-05')['status'] = 'in_review'
         unfinished_identity = copy.deepcopy(plan)
@@ -289,7 +291,7 @@ class ValidatorTests(unittest.TestCase):
         unapproved_native['network_lab_decision']['native_acceptance']['source'] = ''
         unfinished_native = copy.deepcopy(plan)
         next(t for t in unfinished_native['tasks'] if t['id'] == 'P0-03')['status'] = 'in_review'
-        for case in (missing_acceptance, missing_evidence, later_work, missing_lab,
+        for case in (missing_acceptance, missing_evidence, later_work, missing_secure_dns_approval, missing_lab,
                      missing_native, unapproved_native, unfinished_native, unfinished_dependencies,
                      unfinished_identity, unfinished_configuration, unfinished_storage, unaccepted_drafts,
                      unfinished_provenance, unaccepted_secrets, unfinished_secrets,
