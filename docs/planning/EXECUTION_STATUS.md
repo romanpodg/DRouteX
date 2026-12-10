@@ -22,14 +22,11 @@
   [PR #129](https://github.com/romanpodg/DRouteX/pull/129)
 - On 2026-12-02 the owner waived the separate independent parser audit for
   P4-03. Current-head Codex Code Review and required checks remain the merge
-  gate. Production parser and gateway acceptance remain open. The existing
-  Debian test server is available subject to receiving its authorized listener,
-  client vantage point and origin observation details.
+  gate. Production parser and gateway acceptance remain open.
   [Open acceptance evidence](P3_06_NEGATIVE_PATH_REVIEW.md#remaining-external-verification)
 
 - The P4-03 follow-up enforces the existing ClientHello deadline through a
-  successful parse and verifies the boundary with an injected clock. External
-  gateway ingress acceptance remains open.
+  successful parse and verifies the boundary with an injected clock.
   [Deadline evidence](P4_03_TLS_PARSER_CANDIDATE.md#clienthello-deadline-follow-up)
 
 - PR #127 merged into `main`
@@ -39,12 +36,13 @@
   first attempt had Windows socket setup failures, and the final-head
   CodeScene check failed.
   [Merge verification](P3_06_NEGATIVE_PATH_REVIEW.md#pr-127-merge-verification)
-- P3-06 and P4-02/P4-03 remain in progress. Native Debian evidence covers
-  the experimental direct DNS-to-TLS path and controlled refusals. Production
-  origin pinning, parser acceptance and external gateway ingress remain open.
-  P3-07 still depends on P3-06. P4-04 has preview relay evidence and remains
-  `planned` while P4-02 and P4-03 are open.
-  [Separated-client preview and origin peer](P3_06_NEGATIVE_PATH_REVIEW.md#debian-preview-from-a-separate-client-namespace)
+- P3-06 is complete. A separate Ubuntu host verified the advertised IPv4
+  gateway over UDP and TCP, the public origin certificate and HTTPS 200,
+  and refusal through the retained gateway address after route withdrawal.
+  The earlier native runs cover both answer families and the screened origin
+  peer. P3-07 can start. P4-02/P4-03 remain open for production origin pinning
+  and parser acceptance. P4-04 remains `planned` while those tasks are open.
+  [External SmartDNS acceptance](P3_06_NEGATIVE_PATH_REVIEW.md#external-ubuntu-client-acceptance)
 
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
   normal authorization-clock maintenance. The

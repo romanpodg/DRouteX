@@ -258,19 +258,17 @@ public exposure or bypass of checks is implied by this evidence.
 
 ## Remaining external verification
 
-The 2026-11-27 Debian preview already verifies A and AAAA on loopback, real
-direct HTTPS with origin certificate and hostname validation, and refusal
-after a published route is removed. Reuse this evidence for the preview.
+The [external IPv4 run](#external-ubuntu-client-acceptance) and the earlier
+native A and AAAA runs satisfy the DNS-to-TLS integration for P3-06. The
+production gateway checks below remain open.
 
 | Task | Remaining evidence | Input needed |
 |---|---|---|
-| [P3-06](https://github.com/romanpodg/DRouteX/issues/41) | A client outside the server reaches the authorized gateway using the advertised address. Verify its TLS result, source-based refusal and withdrawal while the old gateway address is still cached. | Existing Debian listener or isolated instance, approved hostname and port, external address families, test window and a distinct authorized client source. |
 | [P4-02](https://github.com/romanpodg/DRouteX/issues/44) | The deployable gateway uses the trusted origin resolver and checks each candidate. Compare the selected numeric address with the connected peer on an approved route, and reuse controlled fixtures for address classification, CNAMEs and retries. | Approved origin and resolver, declared NAT/self aliases and access to connection evidence on the chosen service. |
 | [P4-03](https://github.com/romanpodg/DRouteX/issues/45) | Record qualification and runtime acceptance for the deployed parser profile. The owner waived the separate independent audit on 2026-12-02. | Approved test instance and actual parser profile. Current-head Codex Code Review remains required for changes. |
 
-Use the existing host and confirm authorization before starting or restarting a
-listener. The earlier namespace run and public-origin approval do not establish
-external ingress or approval to deploy to production.
+The preview ran on the authorized test server for a bounded window. Deploying
+the production gateway is a separate approval.
 
 ## Windows DNS fixture follow-up
 
@@ -309,6 +307,33 @@ matched at `104.20.23.154:443` on that connection to `example.com`. This was
 an observed address for that run. The harness and observer ran on the
 test server with the reviewed preview code as their base.
 
-Public reachability from a different host and pinning on the intended
-production gateway remain open. The lab listeners were reachable only inside
-the test server. [PR #132 evidence](https://github.com/romanpodg/DRouteX/pull/132)
+The lab listeners in this run were reachable only inside the test server.
+[PR #132 evidence](https://github.com/romanpodg/DRouteX/pull/132)
+
+## External Ubuntu client acceptance
+
+On 2026-12-10 the owner ran the probe from a separate Ubuntu host over the
+public IPv4 path to the Debian 13.7 test server. The disposable launcher used
+the unmodified DNS and gateway libraries from `f507c8f`. It loaded one signed
+generation with a single client grant and the approved `example.com:443`
+origin. The gateway resolved the origin through the configured trusted
+resolver and used the normal screened numeric connector and TLS relay.
+
+The Ubuntu output showed the expected gateway A record over both UDP and TCP
+and SERVFAIL for AAAA on the IPv4-only listener. The client verified the public
+origin certificate and hostname and received HTTPS 200 through the advertised
+address. During the active generation, the server-side negative control used
+a different source and reached the TCP listener but was refused during TLS.
+
+The server published a new signed generation without the route. The Ubuntu
+client received SERVFAIL over UDP and TCP and was refused on a fresh TLS
+connection to the address retained from the successful DNS response. The
+launcher shut down both listeners and verified that the preview ports closed.
+It ran as an unprivileged user with only the socket bind capability. The host
+port floor remained 1024.
+
+The external IPv4 run, the native A and AAAA runs, the screened-peer
+observation and the generation and lease regressions satisfy the P3-06 binding
+acceptance. P4-02 and P4-03 still require production-profile origin pinning and
+parser verification. Production service acceptance and public IPv6 ingress
+remain outside the scope of this run.

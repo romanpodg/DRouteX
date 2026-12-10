@@ -4,6 +4,11 @@ On 2026-12-02 the owner waived the separate independent parser audit. The
 earlier entries preserve their historical scope. Production parser and gateway
 acceptance, applicable checks and current-head Codex Code Review still apply.
 
+On 2026-12-10 a separate Ubuntu host completed verified HTTPS through the
+Debian preview parser and observed TLS refusal after route withdrawal.
+Runtime acceptance of the production parser profile remains open.
+[External Ubuntu client evidence](P3_06_NEGATIVE_PATH_REVIEW.md#external-ubuntu-client-acceptance)
+
 ## ClientHello deadline follow-up
 
 The preview listener's existing ClientHello deadline also bounds successful

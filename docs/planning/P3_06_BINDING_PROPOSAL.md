@@ -1,9 +1,10 @@
 # P3-06 SmartDNS binding profile — proposal
 
-Status: **profile accepted; implementation in progress**. On 2026-11-03 the owner accepted
+Status: **profile accepted; binding implementation and verification complete**. On 2026-11-03 the owner accepted
 this profile and selected current-generation checks without old-generation grace.
-P3-05 and P4-01 are complete. This proposal does not authorize deployment or a
-new dependency. The task remains open until its acceptance evidence is available.
+The [acceptance evidence](P3_06_NEGATIVE_PATH_REVIEW.md#external-ubuntu-client-acceptance)
+includes the real external DNS-to-TLS path and route withdrawal. Production
+gateway adoption remains with P4-02 through P4-04.
 
 ## Existing boundary
 
@@ -66,7 +67,7 @@ origin certificate preservation or checked/pinned origin dialing. Until a real
 composed path is available and tested, record that acceptance criterion as unverified
 and keep P3-06 open; do not describe a DNS-only result as complete.
 
-## Partial implementation and remaining work
+## Historical implementation evidence
 
 The [2026-11-10 negative-path evidence](P3_06_NEGATIVE_PATH_REVIEW.md) adds seven
 controlled preview-listener cases for unauthorized metadata, live lease expiry,
