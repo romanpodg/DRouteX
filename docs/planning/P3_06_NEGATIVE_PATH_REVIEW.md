@@ -288,3 +288,27 @@ The paired fixture now tries both protocol orders within its original
 unexpected receives or errors and ignores only Winsock's UDP reset
 notification while it continues watching through the same deadline. A
 received datagram still fails the test. These changes apply to test fixtures.
+
+## Debian preview from a separate client namespace
+
+On 2026-12-10 the owner confirmed that the current Debian 13.7 x86-64 server
+was the intended test host. The unmodified preview probe built from `d1db8f5`
+verified HTTPS 200 through both A and AAAA loopback answers. With the new
+generation applied, both runs returned SERVFAIL and refused TLS through the
+cached gateway address. The probe ran with zero effective capabilities and the
+host port floor stayed at 1024.
+
+A temporary harness used separate private IPv4 network namespaces for the
+gateway and client. The client queried the actual DNS listener and verified
+the origin hostname and certificate through the returned gateway address. A
+second source without a gateway grant received TLS refusal. The originally
+granted source received SERVFAIL and TLS refusal after route removal. The
+same experiment passed again with a temporary observer comparing the screened
+numeric destination with the real connected socket peer. Those addresses
+matched at `104.20.23.154:443` on that connection to `example.com`. This was
+an observed address for that run. The harness and observer ran on the
+test server with the reviewed preview code as their base.
+
+Public reachability from a different host and pinning on the intended
+production gateway remain open. The lab listeners were reachable only inside
+the test server. [PR #132 evidence](https://github.com/romanpodg/DRouteX/pull/132)

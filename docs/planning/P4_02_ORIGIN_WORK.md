@@ -6,6 +6,12 @@ acceptance still needs evidence from the intended gateway deployment, including
 the trusted resolver, declared NAT/self addresses and the connected origin peer.
 [Remaining external verification](P3_06_NEGATIVE_PATH_REVIEW.md#remaining-external-verification)
 
+The 2026-12-10 isolated Debian preview observed the real connected socket peer
+and confirmed it matched the screened numeric destination. The observation ran
+with the experimental gateway and an isolated client. The intended production
+gateway still needs its own verification.
+[Separated client and peer evidence](P3_06_NEGATIVE_PATH_REVIEW.md#debian-preview-from-a-separate-client-namespace)
+
 The owner authorized autonomous project development decisions, including P4-02
 through P4-04 while P3-06 remains open. This work is not deployment or final
 acceptance.
