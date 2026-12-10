@@ -382,7 +382,7 @@ Status: **completed**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specifica
 
 ### P3-06: Publish safe SmartDNS route bindings
 
-Status: **in_progress**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§6,9,10.
+Status: **completed**. Delivery: **MVP** (CR-0001). Complexity: **M**. Specification: §§6,9,10.
 
 | Field | Deliverable / evidence |
 |---|---|

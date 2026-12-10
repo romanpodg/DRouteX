@@ -12,6 +12,11 @@ with the experimental gateway and an isolated client. The intended production
 gateway still needs its own verification.
 [Separated client and peer evidence](P3_06_NEGATIVE_PATH_REVIEW.md#debian-preview-from-a-separate-client-namespace)
 
+A separate Ubuntu host subsequently verified the same preview connector from
+outside the Debian server through the advertised IPv4 gateway. Verification of
+the screened address and socket peer on the production gateway remains open.
+[External Ubuntu client evidence](P3_06_NEGATIVE_PATH_REVIEW.md#external-ubuntu-client-acceptance)
+
 The owner authorized autonomous project development decisions, including P4-02
 through P4-04 while P3-06 remains open. This work is not deployment or final
 acceptance.
