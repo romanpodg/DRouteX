@@ -40,9 +40,13 @@
   gateway over UDP and TCP, the public origin certificate and HTTPS 200,
   and refusal through the retained gateway address after route withdrawal.
   The earlier native runs cover both answer families and the screened origin
-  peer. P3-07 can start. P4-02/P4-03 remain open for production origin pinning
+  peer. P4-02/P4-03 remain open for production origin pinning
   and parser acceptance. P4-04 remains `planned` while those tasks are open.
   [External SmartDNS acceptance](P3_06_NEGATIVE_PATH_REVIEW.md#external-ubuntu-client-acceptance)
+- P3-07 has started with the approved encrypted DNS transport qualifier.
+  The pair of production listeners, credential admission and scoped peer
+  observations remain open.
+  [Personal encrypted DNS qualifier](../../tests/personal-dns-dependencies/README.md)
 
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
   normal authorization-clock maintenance. The

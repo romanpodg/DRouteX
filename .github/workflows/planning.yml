@@ -59,6 +59,14 @@ jobs:
           cargo clippy --manifest-path tests/tls-parser-qualification/Cargo.toml --all-targets --locked -- -D warnings
           cargo test --manifest-path tests/tls-parser-qualification/Cargo.toml --locked
           cargo test --manifest-path tests/tls-parser-qualification/Cargo.toml --no-default-features --locked
+      - name: Qualify personal encrypted DNS transports in isolation
+        env:
+          DROUTEX_QUALIFICATION_CERT_DIR: ${{ github.workspace }}/.setup/personal-dns-certificates
+        run: |
+          python tests/dependencies/prepare_certificates.py .setup/personal-dns-certificates
+          cargo fmt --manifest-path tests/personal-dns-dependencies/Cargo.toml -- --check
+          cargo clippy --manifest-path tests/personal-dns-dependencies/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path tests/personal-dns-dependencies/Cargo.toml --locked
   qualification:
     name: DNS and TLS dependency qualification / Linux
     runs-on: ubuntu-24.04
@@ -155,6 +163,7 @@ jobs:
           cargo deny --manifest-path tests/dns-transport-dependencies/Cargo.toml --locked check
           cargo deny --manifest-path tests/dns-client-dependencies/Cargo.toml --locked check
           cargo deny --manifest-path tests/tls-parser-qualification/Cargo.toml --locked check
+          cargo deny --manifest-path tests/personal-dns-dependencies/Cargo.toml --locked check
       - name: Test and generate Rust coverage
         run: |
           mkdir -p coverage

@@ -218,8 +218,9 @@ def validate_client_qualification(plan, by_id):
 def validate_forwarding(plan, by_id):
     authorization = plan['execution_authorization']
     assert authorization.get('decision') == 'smartdns_binding_decision', 'Unexpected active execution decision'
-    assert authorization.get('additional_scope') == ['P4-02', 'P4-03', 'P4-04', 'P6-02'], 'Unexpected additional execution scope'
+    assert authorization.get('additional_scope') == ['P4-02', 'P4-03', 'P4-04', 'P6-02', 'P3-07'], 'Unexpected additional execution scope'
     assert authorization.get('management_continuation'), 'Missing management continuation authorization'
+    assert authorization.get('secure_dns_continuation'), 'Missing secure DNS continuation authorization'
     decision = plan.get('dns_forwarding_decision', {})
     assert decision.get('status') == 'accepted' and decision.get('source'), 'Missing owner forwarding decision'
     assert decision.get('production_adoption') == 'conditional', 'Forwarding adoption requires its application proof'
