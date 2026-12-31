@@ -28,6 +28,8 @@ struct State {
 pub(super) struct Registry {
     state: Mutex<State>,
     drain: tokio::sync::Mutex<()>,
+    #[cfg(all(test, feature = "experimental-tls"))]
+    pub(super) inventory_fixture: Option<&'static [u8]>,
 }
 impl Registry {
     #[cfg(feature = "experimental-tls")]
@@ -45,6 +47,8 @@ impl Registry {
                 failure: false,
             }),
             drain: tokio::sync::Mutex::new(()),
+            #[cfg(all(test, feature = "experimental-tls"))]
+            inventory_fixture: None,
         }
     }
     pub fn start<F>(
