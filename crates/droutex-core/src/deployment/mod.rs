@@ -5,7 +5,8 @@ mod artifacts;
 pub use admission::{
     AdmissionAttempt, AdmissionCode, AdmissionConsumption, AdmissionError, AdmissionScope,
     AuthorizedRequest, AutomaticLearning, DnsIoCheck, GatewayIoCheck, SecureDnsIdentity,
-    SecureDnsIndex, SecureDnsListener, SecureDnsTransport, SmartDnsBinding, SmartDnsIngress,
+    SecureDnsIndex, SecureDnsListener, SecureDnsRequest, SecureDnsTransport, SmartDnsBinding,
+    SmartDnsIngress,
 };
 mod explain;
 pub use explain::SimulationReport;
@@ -194,17 +195,8 @@ impl Deployment {
         let admitted = active.is_some();
         let mut admission = admission::AdmissionState::new(journal.authorization_floor());
         if let Some(generation) = &active {
-            admission.publish(
-                &journal,
-                &generation
-                    .content()
-                    .configuration()
-                    .document()
-                    .network_groups
-                    .iter()
-                    .map(|g| g.id)
-                    .collect(),
-            );
+            let document = generation.content().configuration().document();
+            admission.publish(&journal, &admission::QuotaScopes::from_config(document));
         }
         Self {
             writer: Mutex::new(Writer {
@@ -265,24 +257,10 @@ impl Deployment {
             .store
             .stage(candidate, &descriptor, &writer.trust, cancel)?;
         cancel.check()?;
-        let groups = candidate
-            .content()
-            .configuration()
-            .document()
-            .network_groups
-            .iter()
-            .map(|g| g.id)
-            .collect();
+        let document = candidate.content().configuration().document();
+        let scopes = admission::QuotaScopes::from_config(document);
         let mut next = writer.journal.next(descriptor);
-        let _pause = self.pause_admission(
-            &mut next,
-            candidate
-                .content()
-                .configuration()
-                .document()
-                .schema_version,
-            &groups,
-        )?;
+        let _pause = self.pause_admission(&mut next, document.schema_version, &scopes)?;
         next.validate(writer.journal.node()?)?;
         if let Err(error) = writer.store.commit(&next, cancel) {
             if error.code() == ErrorCode::UncertainCommit {
@@ -310,7 +288,7 @@ impl Deployment {
                 return Err(DeploymentError(ErrorCode::UncertainCommit));
             }
         };
-        admission.publish(&next, &groups);
+        admission.publish(&next, &scopes);
         let previous = published.active.replace(Arc::new(candidate));
         published.admitted = true;
         drop(published);

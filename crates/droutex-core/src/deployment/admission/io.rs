@@ -2,7 +2,7 @@ use super::{
     AdmissionCode, AdmissionError, AdmissionScope, AdmissionState, AuthorizedRequest, GrantLease,
     Result,
 };
-use crate::deployment::{Published, state::Generation};
+use crate::deployment::{Decision, Published, state::Generation};
 use std::{
     fmt,
     sync::{Arc, Mutex, RwLock, Weak},
@@ -10,14 +10,14 @@ use std::{
 
 /// DNS-only live check for a bounded library I/O task. It owns no reservation,
 /// generation pin or deployment, and cannot admit work or select a destination.
-/// Every I/O resume must check it while the original AuthorizedRequest is held.
+/// Every I/O resume must check it while the original request owner is held.
 /// Dropping that owner permanently invalidates every derived check.
 pub struct DnsIoCheck {
     lifetime: Weak<()>,
     published: Weak<RwLock<Published>>,
     admission: Weak<Mutex<AdmissionState>>,
     generation: Weak<Generation>,
-    lease: GrantLease,
+    lease: Option<GrantLease>,
 }
 /// Gateway I/O liveness for one held admission. It cannot admit a new flow,
 /// choose a destination, check an origin address, or outlive its owner.
@@ -56,20 +56,28 @@ impl AuthorizedRequest<'_> {
     }
     fn io_check(&self) -> DnsIoCheck {
         let reservation = &self.attempt.reservation;
-        let owner = reservation.decision._owner;
-        let check = DnsIoCheck {
-            lifetime: Arc::downgrade(&self.lifetime),
-            published: Arc::downgrade(&owner.published),
-            admission: Arc::downgrade(&owner.admission),
-            generation: Arc::downgrade(&reservation.decision.generation),
-            lease: reservation.lease,
-        };
-        // This only constructs a checker. A caller must run its live check at
-        // I/O consumption, including the existing bounded checkpoint wait.
-        check
+        DnsIoCheck::new(
+            &self.lifetime,
+            &reservation.decision,
+            Some(reservation.lease),
+        )
     }
 }
 impl DnsIoCheck {
+    pub(super) fn new(
+        lifetime: &Arc<()>,
+        decision: &Decision<'_>,
+        lease: Option<GrantLease>,
+    ) -> Self {
+        Self {
+            lifetime: Arc::downgrade(lifetime),
+            published: Arc::downgrade(&decision._owner.published),
+            admission: Arc::downgrade(&decision._owner.admission),
+            generation: Arc::downgrade(&decision.generation),
+            lease,
+        }
+    }
+
     pub fn verify_current(&self) -> Result<()> {
         self.owner_alive()?;
         let published = self
@@ -84,7 +92,7 @@ impl DnsIoCheck {
             .generation
             .upgrade()
             .ok_or(AdmissionError(AdmissionCode::Retired))?;
-        check_current(&published, &admission, &generation, self.lease)?;
+        check_current_leases(&published, &admission, &generation, self.lease.as_slice())?;
         self.owner_alive()
     }
     fn owner_alive(&self) -> Result<()> {
@@ -113,6 +121,18 @@ pub(super) fn check_current_leases(
     generation: &Arc<Generation>,
     leases: &[GrantLease],
 ) -> Result<()> {
+    with_current(published, admission, generation, |state| {
+        state.interval_many(leases)?;
+        Ok(())
+    })
+}
+
+pub(super) fn with_current<T>(
+    published: &RwLock<Published>,
+    admission: &Mutex<AdmissionState>,
+    generation: &Arc<Generation>,
+    operation: impl FnOnce(&mut AdmissionState) -> Result<T>,
+) -> Result<T> {
     // Same linearization as original consumption: hold the current publication
     // read lock through the lease/clock check. Neither lock spans filesystem I/O.
     let published = published
@@ -126,9 +146,8 @@ pub(super) fn check_current_leases(
     {
         return Err(AdmissionError(AdmissionCode::Retired));
     }
-    admission
+    let mut state = admission
         .lock()
-        .map_err(|_| AdmissionError(AdmissionCode::State))?
-        .interval_many(leases)?;
-    Ok(())
+        .map_err(|_| AdmissionError(AdmissionCode::State))?;
+    operation(&mut state)
 }
