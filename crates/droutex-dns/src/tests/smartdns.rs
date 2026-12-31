@@ -115,9 +115,8 @@ async fn live_gateway_controls_dns_answers(
         "::2"
     };
     doc["smartDnsRoutes"] = json!([{"endpoint":text(30),"grant":text(42),"domain":"example.test","port":gateway_port,"outbound":text(90),"addresses":[ipv4, ipv6_address],"ttl":30}]);
-    let node = DnsNode::new(Deployment::in_memory(typed(1), keys().1));
-    publish(node.deployment(), &doc, 1);
-    let owner = Arc::clone(node.deployment());
+    let owner = Arc::new(Deployment::in_memory(typed(1), keys().1));
+    publish(&owner, &doc, 1);
     let (gateway_stop, shutdown) = watch::channel(false);
     let (ready, receiver) = oneshot::channel();
     let aliases = if address_case == AddressCase::TrustedAlias {
@@ -146,10 +145,14 @@ async fn live_gateway_controls_dns_answers(
         .await
         .unwrap()
         .unwrap();
+    let refresh = Arc::new(crate::clock::Refresh::new());
+    let mut forwarder = crate::forward::Forwarder::new(vec![]).unwrap();
+    forwarder.readiness = Some(readiness.clone());
     let (dns_stop, shutdown) = watch::channel(false);
     let dns = start_runtime(
         std::future::ready(()),
-        node.serve_with_gateway(
+        runtime::serve_with_refresh(
+            Arc::clone(&owner),
             vec![
                 ListenerSocket::Udp {
                     id: typed(20),
@@ -160,9 +163,9 @@ async fn live_gateway_controls_dns_answers(
                     socket: tcp,
                 },
             ],
-            vec![],
             shutdown,
-            readiness.clone(),
+            forwarder,
+            Arc::clone(&refresh),
         ),
     )
     .await;
@@ -254,7 +257,7 @@ async fn live_gateway_controls_dns_answers(
     }
     if !change_generation && !stop_inventory {
         sleep(Duration::from_millis(150)).await;
-        let refresh = Arc::new(crate::clock::Refresh::new());
+        // Share the runtime's checkpoint worker for this direct submission probe.
         let auth = runtime::fixture_authorize(&owner, &refresh, typed(20), udp_address)
             .await
             .unwrap();
