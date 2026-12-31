@@ -129,6 +129,9 @@ fn capabilities_select_current_signed_profile_and_scope() {
     let (doh, dot) = listeners();
     let first_scope = index.authenticate(&deployment, doh, &first).unwrap();
     let second_scope = index.authenticate(&deployment, doh, &second).unwrap();
+    admission_tests::time(&deployment, 1001, 1);
+    let first_query = first_scope.authorize_query().unwrap();
+    let first_io = first_query.dns_io_check();
     assert_eq!(first_scope.credential(), typed::<ResolverCredentialId>(40));
     assert_eq!(first_scope.scope().endpoint, typed::<EndpointId>(30));
     assert_eq!(first_scope.scope().profile, typed::<ProfileId>(10));
@@ -202,6 +205,14 @@ fn capabilities_select_current_signed_profile_and_scope() {
         first_scope.verify_current().unwrap_err().code(),
         AdmissionCode::Retired
     );
+    assert_eq!(
+        first_io.verify_current().unwrap_err().code(),
+        AdmissionCode::Retired
+    );
+    assert_eq!(
+        first_scope.authorize_query().unwrap_err().code(),
+        AdmissionCode::Retired
+    );
     let current = deployment.secure_dns_index(&keyring).unwrap();
     assert_eq!(current.metadata().sequence.get(), 2);
     assert_eq!(
@@ -226,6 +237,54 @@ fn capabilities_select_current_signed_profile_and_scope() {
         typed::<ResolverCredentialId>(42)
     );
     assert_eq!(replacement_scope.scope(), first_scope.scope());
+}
+
+#[test]
+fn secure_requests_share_quota_across_transports_and_invalidate_io_on_drop() {
+    let deployment = Deployment::in_memory(typed(1), trust(false));
+    admission_tests::start(&deployment, 1000);
+    let keyring = keyring(2);
+    let first = ResolverCapability::from_encoded(&[b'a'; 48]).unwrap();
+    let second = ResolverCapability::from_encoded(&[b'b'; 48]).unwrap();
+    activate(&deployment, &keyring, &documents(), &[&first, &second], 1);
+    admission_tests::time(&deployment, 1001, 1);
+    let index = deployment.secure_dns_index(&keyring).unwrap();
+    let (doh, dot) = listeners();
+    let first_doh = index.authenticate(&deployment, doh, &first).unwrap();
+    let second_doh = index.authenticate(&deployment, doh, &second).unwrap();
+    let second_dot = index.authenticate(&deployment, dot, &second).unwrap();
+
+    let mut held = (0..64)
+        .map(|_| second_doh.authorize_query().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        second_dot.authorize_query().unwrap_err().code(),
+        AdmissionCode::Quota
+    );
+    assert!(first_doh.authorize_query().is_ok());
+
+    let completed = held.pop().unwrap();
+    assert_eq!(completed.scope(), second_dot.scope());
+    assert_eq!(completed.credential(), second_dot.credential());
+    assert_eq!(completed.listener(), doh);
+    let io = completed.dns_io_check();
+    io.verify_current().unwrap();
+    drop(completed);
+    assert_eq!(
+        io.verify_current().unwrap_err().code(),
+        AdmissionCode::Retired
+    );
+
+    let dot_query = second_dot.authorize_query().unwrap();
+    assert_eq!(dot_query.listener(), dot);
+    drop(dot_query);
+    for _ in 0..35 {
+        assert!(second_dot.authorize_query().is_ok());
+    }
+    assert_eq!(
+        second_dot.authorize_query().unwrap_err().code(),
+        AdmissionCode::Quota
+    );
 }
 
 #[test]

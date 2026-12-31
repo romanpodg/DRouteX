@@ -1,5 +1,6 @@
 use super::*;
 use clock::{Clock, Reading};
+use std::collections::BTreeSet;
 
 #[test]
 fn checkpoint_write_is_retryable_but_failure_is_unavailable() {
@@ -90,10 +91,16 @@ fn global_and_gateway_concurrency_ceilings_are_independent_of_group_aliases() {
         })
         .collect();
     let mut quotas = quota::Quotas::new();
-    quotas.reconcile(&ids, Duration::ZERO);
     let first = *ids.first().unwrap();
+    let credential = "10000000-0000-4000-8000-000000000033".parse().unwrap();
+    let mut scopes = QuotaScopes {
+        groups: ids,
+        credentials: [credential].into(),
+    };
+    quotas.reconcile(&scopes, Duration::ZERO);
+    let ids = &scopes.groups;
     for second in 1..=16 {
-        for id in &ids {
+        for id in ids {
             for _ in 0..2 {
                 quotas
                     .acquire(*id, Plane::Gateway, Duration::from_secs(second))
@@ -114,12 +121,17 @@ fn global_and_gateway_concurrency_ceilings_are_independent_of_group_aliases() {
             .acquire(first, Plane::Gateway, Duration::from_secs(17))
             .is_ok()
     );
-    for id in ids.iter().take(8) {
+    for id in ids.iter().take(7) {
         for _ in 0..64 {
             quotas
                 .acquire(*id, Plane::Dns, Duration::from_secs(17))
                 .unwrap();
         }
+    }
+    for _ in 0..64 {
+        quotas
+            .acquire_credential(credential, Duration::from_secs(17))
+            .unwrap();
     }
     assert_eq!(
         quotas
@@ -128,6 +140,21 @@ fn global_and_gateway_concurrency_ceilings_are_independent_of_group_aliases() {
             .code(),
         AdmissionCode::Quota
     );
+
+    let replacement = "10000000-0000-4000-8000-000000000034".parse().unwrap();
+    scopes.credentials = [replacement].into();
+    quotas.reconcile(&scopes, Duration::from_secs(17));
+    assert_eq!(
+        quotas
+            .acquire_credential(replacement, Duration::from_secs(18))
+            .unwrap_err()
+            .code(),
+        AdmissionCode::Quota
+    );
+    quotas.release_credential(credential);
+    quotas
+        .acquire_credential(replacement, Duration::from_secs(18))
+        .unwrap();
 }
 
 #[test]
@@ -154,7 +181,13 @@ fn clock_rejects_epoch_boundaries_and_regressing_monotonic_time() {
 fn gateway_group_concurrency_and_counter_inventory_keep_their_own_limits() {
     let group = "10000000-0000-4000-8000-000000000001".parse().unwrap();
     let mut quotas = quota::Quotas::new();
-    quotas.reconcile(&[group].into(), Duration::ZERO);
+    quotas.reconcile(
+        &QuotaScopes {
+            groups: [group].into(),
+            ..QuotaScopes::default()
+        },
+        Duration::ZERO,
+    );
     for _ in 0..40 {
         quotas
             .acquire(group, Plane::Gateway, Duration::from_secs(2))
@@ -180,11 +213,16 @@ fn gateway_group_concurrency_and_counter_inventory_keep_their_own_limits() {
     let ids: BTreeSet<_> = (1..=10000)
         .map(|n| format!("10000000-0000-4000-8000-{n:012x}").parse().unwrap())
         .collect();
-    assert!(quotas.preflight(&ids).is_ok());
-    let mut overflow = ids;
-    overflow.insert("10000000-0000-4000-8000-00000000ffff".parse().unwrap());
+    let mut scopes = QuotaScopes {
+        groups: ids,
+        ..QuotaScopes::default()
+    };
+    assert!(quotas.preflight(&scopes).is_ok());
+    scopes
+        .groups
+        .insert("10000000-0000-4000-8000-00000000ffff".parse().unwrap());
     assert_eq!(
-        quotas.preflight(&overflow).unwrap_err().code(),
+        quotas.preflight(&scopes).unwrap_err().code(),
         AdmissionCode::Quota
     );
 }

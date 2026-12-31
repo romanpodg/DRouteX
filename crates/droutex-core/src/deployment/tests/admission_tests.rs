@@ -906,9 +906,12 @@ fn inventory_preflight_pauses_new_acquisitions_and_drop_restores_them() {
     apply_document(&deployment, &document(), 1);
     time(&deployment, 1001, 1);
     let mut journal = deployment.writer.lock().unwrap().journal.clone();
-    let groups = [typed(50)].into();
+    let configuration = deployment.pin().unwrap();
+    let scopes = super::super::admission::QuotaScopes::from_config(
+        configuration.dns_configuration().document(),
+    );
     let pause = deployment
-        .pause_admission(&mut journal, 2, &groups)
+        .pause_admission(&mut journal, 2, &scopes)
         .unwrap();
     assert_eq!(
         deployment

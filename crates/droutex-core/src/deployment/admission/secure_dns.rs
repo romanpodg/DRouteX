@@ -1,8 +1,6 @@
 //! Credential selection from a single authenticated deployment generation.
 
-use super::{
-    AdmissionCode, AdmissionError, Decision, Deployment, Result, io::check_current_leases,
-};
+use super::{AdmissionCode, AdmissionError, Decision, Deployment, DnsIoCheck, Result, io};
 use crate::deployment::state::Generation;
 use droutex_common::{DnsProfileBinding, ListenerId, ResolverCredentialId};
 use droutex_config::{
@@ -94,7 +92,7 @@ impl Deployment {
             .collect();
         let bindings = scoped_bindings(document, &listeners)?;
         let verifiers = open_verifiers(&decision, keyring, &bindings)?;
-        check_current_leases(&self.published, &self.admission, &decision.generation, &[])?;
+        io::check_current_leases(&self.published, &self.admission, &decision.generation, &[])?;
         Ok(SecureDnsIndex {
             generation: Arc::downgrade(&decision.generation),
             metadata: decision.metadata(),
@@ -198,9 +196,12 @@ fn open_verifiers(
 
 /// Scoped authentication evidence pins the selected generation for the caller.
 /// The result supplies no quota, socket or gateway authorization.
+/// A persistent connection authenticates again for each query. Its idle state
+/// holds no identity or request, so it cannot keep a retired generation pinned.
 pub struct SecureDnsIdentity<'store> {
     credential: ResolverCredentialId,
     scope: DnsProfileBinding,
+    listener: SecureDnsListener,
     decision: Decision<'store>,
 }
 
@@ -211,13 +212,17 @@ impl fmt::Debug for SecureDnsIdentity<'_> {
     }
 }
 
-impl SecureDnsIdentity<'_> {
+impl<'store> SecureDnsIdentity<'store> {
     pub fn credential(&self) -> ResolverCredentialId {
         self.credential
     }
 
     pub fn scope(&self) -> DnsProfileBinding {
         self.scope
+    }
+
+    pub fn listener(&self) -> SecureDnsListener {
+        self.listener
     }
 
     pub fn decision(&self) -> &Decision<'_> {
@@ -227,12 +232,89 @@ impl SecureDnsIdentity<'_> {
     /// Check the same generation again after waiting or before using the scope.
     pub fn verify_current(&self) -> Result<()> {
         let deployment = self.decision._owner;
-        check_current_leases(
+        io::check_current_leases(
             &deployment.published,
             &deployment.admission,
             &self.decision.generation,
             &[],
         )
+    }
+
+    /// Reserve one query against this credential and the shared node DNS quota.
+    /// The serving adapter supplies wire and deadline limits for the request.
+    pub fn authorize_query(&self) -> Result<SecureDnsRequest<'store>> {
+        let owner = self.decision._owner;
+        io::with_current(
+            &owner.published,
+            &owner.admission,
+            &self.decision.generation,
+            |state| {
+                if state.publication_paused {
+                    return Err(AdmissionError(AdmissionCode::Unavailable));
+                }
+                let now = state.interval_many(&[])?.elapsed;
+                state.quotas.acquire_credential(self.credential, now)
+            },
+        )?;
+        Ok(SecureDnsRequest {
+            lifetime: Arc::new(()),
+            reservation: SecureDnsReservation(Self {
+                credential: self.credential,
+                scope: self.scope,
+                listener: self.listener,
+                decision: Decision {
+                    generation: Arc::clone(&self.decision.generation),
+                    _owner: owner,
+                },
+            }),
+        })
+    }
+}
+
+struct SecureDnsReservation<'store>(SecureDnsIdentity<'store>);
+impl Drop for SecureDnsReservation<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.0.decision._owner.admission.lock() {
+            state.quotas.release_credential(self.0.credential);
+        }
+    }
+}
+
+/// A single encrypted DNS query authorized under one signed generation.
+pub struct SecureDnsRequest<'store> {
+    // Drop the sole liveness token before releasing concurrency.
+    lifetime: Arc<()>,
+    reservation: SecureDnsReservation<'store>,
+}
+impl fmt::Debug for SecureDnsRequest<'_> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.debug_struct("SecureDnsRequest").finish_non_exhaustive()
+    }
+}
+impl SecureDnsRequest<'_> {
+    pub fn credential(&self) -> ResolverCredentialId {
+        self.reservation.0.credential()
+    }
+
+    pub fn scope(&self) -> DnsProfileBinding {
+        self.reservation.0.scope()
+    }
+
+    pub fn listener(&self) -> SecureDnsListener {
+        self.reservation.0.listener()
+    }
+
+    pub fn decision(&self) -> &Decision<'_> {
+        self.reservation.0.decision()
+    }
+
+    pub fn verify_current(&self) -> Result<()> {
+        self.reservation.0.verify_current()
+    }
+
+    /// Check liveness at every asynchronous DNS I/O resume.
+    pub fn dns_io_check(&self) -> DnsIoCheck {
+        DnsIoCheck::new(&self.lifetime, self.decision(), None)
     }
 }
 
@@ -268,6 +350,7 @@ impl SecureDnsIndex {
         let identity = SecureDnsIdentity {
             credential,
             scope,
+            listener,
             decision: Decision {
                 generation,
                 _owner: deployment,

@@ -2,8 +2,11 @@
 mod clock;
 mod io;
 mod quota;
+pub(super) use quota::QuotaScopes;
 mod secure_dns;
-pub use secure_dns::{SecureDnsIdentity, SecureDnsIndex, SecureDnsListener, SecureDnsTransport};
+pub use secure_dns::{
+    SecureDnsIdentity, SecureDnsIndex, SecureDnsListener, SecureDnsRequest, SecureDnsTransport,
+};
 mod smartdns;
 use super::{Cancellation, Decision, Deployment, DeploymentError, ErrorCode, Journal};
 use droutex_common::{DnsProfileBinding, GatewayNetworkIdentity, ListenerId, NetworkGroupId};
@@ -12,10 +15,7 @@ use droutex_config::{
 };
 pub use io::{DnsIoCheck, GatewayIoCheck};
 pub use smartdns::{SmartDnsBinding, SmartDnsIngress};
-use std::{
-    collections::BTreeSet, error::Error, fmt, net::IpAddr, num::NonZeroU16, sync::Arc,
-    time::Duration,
-};
+use std::{error::Error, fmt, net::IpAddr, num::NonZeroU16, sync::Arc, time::Duration};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdmissionCode {
@@ -127,8 +127,8 @@ impl AdmissionState {
         }
         Ok(interval)
     }
-    pub fn preflight(&self, groups: &BTreeSet<NetworkGroupId>) -> Result<()> {
-        self.quotas.preflight(groups)
+    pub fn preflight(&self, scopes: &QuotaScopes) -> Result<()> {
+        self.quotas.preflight(scopes)
     }
     pub fn publication_floor(&mut self, journal: &mut Journal, version: u32) -> Result<()> {
         if version == 2 {
@@ -142,11 +142,11 @@ impl AdmissionState {
         }
         Ok(())
     }
-    pub fn publish(&mut self, journal: &Journal, groups: &BTreeSet<NetworkGroupId>) {
+    pub fn publish(&mut self, journal: &Journal, scopes: &QuotaScopes) {
         self.floor = journal.authorization_floor();
         // A fresh config never clears clock failure or an unresolved checkpoint failure.
         let elapsed = self.clock.elapsed();
-        self.quotas.reconcile(groups, elapsed);
+        self.quotas.reconcile(scopes, elapsed);
     }
     pub fn fail_checkpoint(&mut self) {
         self.checkpoint = Checkpoint::Failed;
@@ -281,13 +281,13 @@ impl Deployment {
         &self,
         journal: &mut Journal,
         version: u32,
-        groups: &BTreeSet<NetworkGroupId>,
+        scopes: &QuotaScopes,
     ) -> super::Result<PublicationPause<'_>> {
         let mut state = self
             .admission
             .lock()
             .map_err(|_| DeploymentError(ErrorCode::State))?;
-        state.preflight(groups).map_err(admission_error)?;
+        state.preflight(scopes).map_err(admission_error)?;
         state
             .publication_floor(journal, version)
             .map_err(admission_error)?;

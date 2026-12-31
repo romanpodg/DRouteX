@@ -46,8 +46,10 @@
 - P3-07 has started with the approved encrypted DNS transport qualifier.
   The credential lookup authenticates verifier records, rejects verifier reuse
   across retained credentials, and compares trusted listener facts with the
-  signed generation before returning an Endpoint and Profile. Production
-  listeners, DNS request authorization and scoped peer observations remain open.
+  signed generation before returning an Endpoint and Profile. The per-query
+  gate reserves capacity against the credential and shared node DNS limit and
+  provides current-generation checks for DNS I/O. Production listener
+  integration and scoped peer observations remain open.
   [Personal encrypted DNS qualifier](../../tests/personal-dns-dependencies/README.md)
 
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during
