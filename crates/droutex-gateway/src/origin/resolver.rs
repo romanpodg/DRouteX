@@ -808,6 +808,23 @@ pub(crate) mod tests {
         resolver.dial_fixture = Some(target);
         resolver
     }
+    #[cfg(feature = "experimental-tls")]
+    pub(crate) fn fixture_with_fixed_inventory(
+        dns: SocketAddr,
+        target: SocketAddr,
+    ) -> OriginResolver {
+        // The relay fixtures own a fixed loopback topology. Keep subprocess
+        // startup out of their deadlines while exercising inventory decoding.
+        #[cfg(target_os = "linux")]
+        let sample: &[u8] = br#"[{"addr_info":[{"family":"inet","local":"127.0.0.1"},{"family":"inet6","local":"::1"}]}]"#;
+        #[cfg(not(target_os = "linux"))]
+        let sample: &[u8] = b"127.0.0.1\n::1\n";
+        let mut registry = Registry::new();
+        registry.inventory_fixture = Some(sample);
+        let mut resolver = fixture_with_dial(dns, target);
+        resolver.registry = Arc::new(registry);
+        resolver
+    }
     pub(crate) async fn serve_dns(socket: UdpSocket, answer_ip: Ipv4Addr, requests: usize) {
         let mut buf = [0; MAX_WIRE];
         for _ in 0..requests {

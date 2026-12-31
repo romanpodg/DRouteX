@@ -44,8 +44,10 @@
   and parser acceptance. P4-04 remains `planned` while those tasks are open.
   [External SmartDNS acceptance](P3_06_NEGATIVE_PATH_REVIEW.md#external-ubuntu-client-acceptance)
 - P3-07 has started with the approved encrypted DNS transport qualifier.
-  The pair of production listeners, credential admission and scoped peer
-  observations remain open.
+  The credential lookup authenticates verifier records, rejects verifier reuse
+  across retained credentials, and compares trusted listener facts with the
+  signed generation before returning an Endpoint and Profile. Production
+  listeners, DNS request authorization and scoped peer observations remain open.
   [Personal encrypted DNS qualifier](../../tests/personal-dns-dependencies/README.md)
 
 - On 2026-11-27 Codex review of `43e846e` found a relay disconnect during

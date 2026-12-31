@@ -89,8 +89,16 @@ impl OriginInventory {
         let cancel = Arc::new(AtomicBool::new(false));
         let signal = Arc::clone(&cancel);
         let configured = Arc::clone(&self.configured);
+        #[cfg(all(test, feature = "experimental-tls"))]
+        let fixture = self.registry.inventory_fixture;
         let receiver = self.registry.start(Arc::clone(&cancel), move || {
             let _slot = slot; // Owned until the actual blocking worker has exited.
+            #[cfg(all(test, feature = "experimental-tls"))]
+            let bytes = match fixture {
+                Some(sample) => sample.to_vec(),
+                None => read_native(deadline.into_std(), &signal)?,
+            };
+            #[cfg(not(all(test, feature = "experimental-tls")))]
             let bytes = read_native(deadline.into_std(), &signal)?;
             let mut addresses = (*configured).clone();
             decode(&bytes, &mut addresses)?;

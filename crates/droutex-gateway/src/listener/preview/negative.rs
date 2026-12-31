@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     origin::resolver::tests::{
-        apply, fixture_with_dial, id, keys, observations, serve_dns, smart_document,
+        apply, fixture_with_fixed_inventory, id, keys, observations, serve_dns, smart_document,
     },
     tls_metadata::tests::{sni, synthetic},
 };
@@ -103,6 +103,7 @@ impl Fixture {
                 }
             })
         });
+        let resolver = fixture_with_fixed_inventory(dns.local_addr().unwrap(), target);
         let server = tokio::spawn(serve_preview(
             Arc::clone(&owner),
             vec![ListenerSocket {
@@ -110,7 +111,7 @@ impl Fixture {
                 socket: ingress,
             }],
             stop.subscribe(),
-            Arc::new(fixture_with_dial(dns.local_addr().unwrap(), target)),
+            Arc::new(resolver),
             facts,
         ));
         sleep(Duration::from_millis(150)).await;
